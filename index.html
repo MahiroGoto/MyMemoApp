@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyMemo">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="f30ba4e8">
+<meta name="app-version" content="bb351037">
 <title>MyMemo</title>
 <meta name="claude:search" content="MyMemo, a soft green mobile memo app that keeps memos only on the phone. A list shows each memo's date, character count and title, with a round plus button. Inside a memo you type with per-character size and colour, draw with your finger in pen, marker, dashed or dotted lines, add photos you can drag and pinch to resize, stack everything in named layers, pick white, dot-grid or square-grid paper, export a PNG and back everything up to a file. Like a notes, sketchbook or layered drawing app.">
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
@@ -92,12 +92,16 @@ li.swiping .row{transition:none}
 .ib:disabled{opacity:.35}
 #title{flex:1;height:44px;border:0;background:transparent;font:inherit;font-size:19px;font-weight:700;color:var(--ink);padding:0 4px}
 #title::placeholder{color:var(--ink);opacity:.45}
+.tab{touch-action:manipulation}
 .tabs{display:flex;background:var(--green);padding:6px 10px 0;gap:4px}
 .tab{flex:1;height:44px;border-radius:12px 12px 0 0;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;opacity:.7}
 .tab svg{width:19px;height:19px}
 .tab[aria-selected=true]{background:var(--card);opacity:1;color:var(--deep)}
 .ribbon{background:var(--card);padding:10px 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-bottom:1px solid var(--line)}
 .ribbon[hidden]{display:none}
+/* double-tap a tab name: hide the tool rows for more paper (kept per device) */
+#vMemo.rmin .ribbon{display:none}
+#vMemo.rmin .tab[aria-selected=true]::after{content:'';display:inline-block;width:6px;height:6px;margin-left:6px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:translateY(-2px) rotate(45deg);opacity:.7}
 .grp{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
 .full{flex-basis:100%;gap:8px}
 .lbl{font-size:13px;color:var(--mute);margin-inline-end:4px}
@@ -348,7 +352,7 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
       <canvas id="touch"></canvas>
     </div></div>
   </div>
-  <div class="pgc" id="pgc"><button id="pgShape" aria-label="Switch page between A3 portrait and landscape"></button><i></i><button id="zOut" aria-label="Zoom out">−</button><button id="zPct" aria-label="Zoom: switch between 100% and fit width">100%</button><button id="zIn" aria-label="Zoom in">+</button></div>
+  <div class="pgc" id="pgc"><button id="pgShape" aria-label="Paper: A3 portrait, A3 landscape or screen size"></button><i></i><button id="zOut" aria-label="Zoom out">−</button><button id="zPct" aria-label="Zoom: switch between 100% and fit width">100%</button><button id="zIn" aria-label="Zoom in">+</button></div>
   </div>
 </section>
 
@@ -824,6 +828,7 @@ $('add').addEventListener('click',()=>{
     layers:[{id:'t',type:'text',name:'Text',visible:true,opacity:1},ink],active:ink.id};
   m.paper='dots'; // new memos start on dot-grid paper
   memos[m.id]=m;persist(m,true);openMemo(m.id,true);
+  const pk=localStorage.getItem('mymemo.page');if(pk==='l'||pk==='s')setShape(pk,true); // the paper last chosen here
   navigator.storage?.persist?.().catch(()=>{});
 });
 
@@ -862,7 +867,11 @@ function summarize(){
    tall (NS) and grows by one sheet when the content or the scroll reaches its end; sheets join
    without a seam. Zoom is per device (localStorage), 25–200 %. */
 const A3={p:[1123,1587],l:[1587,1123]};
-const pageOf=m=>A3[m?.page==='l'?'l':'p'];
+/* Screen pages (memo.page 's', 18 Dec 2026): the width (pw) and sheet height (ph) of the window of the
+   device that chose it, so on that phone the page fills the screen at 100 %. Other devices show the same
+   page shape (narrower on a PC: zoom in). Screen pages keep their own zoom per device (mymemo.zoomS). */
+const pageOf=m=>m?.page==='s'?[m.pw,m.ph]:A3[m?.page==='l'?'l':'p'];
+const zkey=()=>cur?.page==='s'?'mymemo.zoomS':'mymemo.zoom';
 const ZMIN=.25,ZMAX=2,zclamp=z=>Math.min(ZMAX,Math.max(ZMIN,z));
 let zoom=zclamp(+localStorage.getItem('mymemo.zoom')||1),NS=0;
 const els=new Map();let W=1123,H=0,K=1,SC=DPR,PW=0,hist=[],fut=[];
@@ -881,6 +890,7 @@ function openMemo(id,fresh){
   $('vList').hidden=true;$('vMemo').hidden=false;statusBar(false);
   // a history step, so the Android back gesture returns to the list instead of closing the app
   try{if(!history.state?.memo)history.pushState({memo:1},'')}catch(e){}
+  zoom=zclamp(+localStorage.getItem(zkey())||1);
   H=0;PW=0;NS=0;pad.scrollTop=0;pad.scrollLeft=0;updPgc();
   setPaper(cur.paper||'plain',true);
   renderLayers();setEd(curText());
@@ -918,7 +928,15 @@ function modeClass(){
   sheet.className=`${cur?.paper||'plain'} m-${tab}${tab==='lay'&&a?.type!=='image'?' noimg':''}`;
   pad.className=(cur?.paper||'plain')+(pad.classList.contains('wide')?' wide':''); // the strip above the page shows the same paper
 }
-document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{const t=b.dataset.t;if(t==='draw'&&activeLayer()?.type==='image'){tab='draw';ensureInk()}setTab(t);if(t==='type')ed.focus()}));
+let tabTap={t:null,at:0};
+function setRmin(on,quiet){
+  $('vMemo').classList.toggle('rmin',on);try{localStorage.setItem('mymemo.ribbon',on?'min':'')}catch(e){}
+  fit(true);if(!quiet)toast(on?'Tools hidden · double-tap a tab to show them':'Tools shown');
+}
+setRmin(localStorage.getItem('mymemo.ribbon')==='min',true);
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{
+  const now=Date.now(),dbl=tabTap.t===b.dataset.t&&now-tabTap.at<400;tabTap={t:b.dataset.t,at:dbl?0:now};
+  if(dbl){setRmin(!$('vMemo').classList.contains('rmin'));return}const t=b.dataset.t;if(t==='draw'&&activeLayer()?.type==='image'){tab='draw';ensureInk()}setTab(t);if(t==='type')ed.focus()}));
 
 /* ---------- rich text ---------- */
 let range=null;
@@ -1421,18 +1439,38 @@ function zoomTo(z,cx,cy){
   const px=(pad.scrollLeft+cx-r.left-wr.offsetLeft)/K,py=(pad.scrollTop+cy-r.top-wr.offsetTop)/K;
   zoom=z;layoutZoom(z);
   pad.scrollLeft=px*K+wr.offsetLeft-(cx-r.left);pad.scrollTop=py*K+wr.offsetTop-(cy-r.top);
-  updPgc();clearTimeout(zt);zt=setTimeout(()=>{try{localStorage.setItem('mymemo.zoom',zoom)}catch(e){}fit(true)},250);
+  updPgc();clearTimeout(zt);zt=setTimeout(()=>{try{localStorage.setItem(zkey(),zoom)}catch(e){}fit(true)},250);
 }
+const SH_P='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="6.5" y="3" width="11" height="18" rx="1.5"/></svg>',
+  SH_L='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6.5" width="18" height="11" rx="1.5"/></svg>',
+  SH_S='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>';
 function updPgc(){
-  const l=cur?.page==='l';
-  $('pgShape').innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">${l?'<rect x="3" y="6.5" width="18" height="11" rx="1.5"/>':'<rect x="6.5" y="3" width="11" height="18" rx="1.5"/>'}</svg>A3`;
-  $('pgShape').title=l?'A3 landscape · tap for portrait':'A3 portrait · tap for landscape';
+  const k=cur?.page==='l'?'l':cur?.page==='s'?'s':'p';
+  $('pgShape').innerHTML=(k==='l'?SH_L:k==='s'?SH_S:SH_P)+(k==='s'?'Screen':'A3');
+  $('pgShape').title=(k==='l'?'A3 landscape':k==='s'?'Screen size':'A3 portrait')+' · tap to change the paper';
   $('zPct').textContent=Math.round(zoom*100)+'%';
 }
+// the paper menu: A3 portrait / A3 landscape / the size of this screen
 $('pgShape').addEventListener('click',()=>{
-  if(!cur)return;if(cur.page==='l')delete cur.page;else cur.page='l';
-  persist(cur);NS=0;fit(true);updPgc();toast(cur.page==='l'?'A3 landscape':'A3 portrait');
+  if(!cur)return;const r=$('pgShape').getBoundingClientRect(),k=cur.page||'p',on=x=>x===k?' ✓':'';
+  showMenu(r.left+r.width/2+60,r.top-10,[
+    {label:'A3 portrait'+on('p'),icon:SH_P,run:()=>setShape('p')},
+    {label:'A3 landscape'+on('l'),icon:SH_L,run:()=>setShape('l')},
+    {label:'Screen size'+(k==='s'?' ✓':' (this device)'),icon:SH_S,run:()=>setShape('s')},
+  ]);
+  const h=ctx.offsetHeight;ctx.style.top=Math.max(8,r.top-h-8)+'px';
 });
+function setShape(k,quiet){
+  if(!cur)return;
+  if(k==='s'){ // this window's size now (taken again when chosen again, e.g. on another phone)
+    cur.page='s';cur.pw=Math.max(240,Math.min(3000,Math.round(pad.clientWidth||innerWidth)));
+    cur.ph=Math.max(320,Math.min(4000,Math.round(pad.clientHeight||innerHeight)));
+  }else{delete cur.pw;delete cur.ph;if(k==='l')cur.page='l';else delete cur.page}
+  try{localStorage.setItem('mymemo.page',k)}catch(e){} // new memos on this device start with the same paper
+  zoom=zclamp(+localStorage.getItem(zkey())||1);
+  persist(cur);NS=0;pad.scrollLeft=0;fit(true);updPgc();
+  if(!quiet)toast(k==='s'?'Screen-size paper':k==='l'?'A3 landscape':'A3 portrait');
+}
 $('zIn').addEventListener('click',()=>zoomTo(K*1.25));
 $('zOut').addEventListener('click',()=>zoomTo(K/1.25));
 $('zPct').addEventListener('click',()=>zoomTo(Math.abs(K-1)<.01?(pad.clientWidth-16)/W:1));
@@ -1797,7 +1835,10 @@ function cleanMemo(m){
     if(!['plain','dots','grid'].includes(m.paper))m.paper='plain';
     m.created=+m.created||Date.now();m.updated=+m.updated||m.created;
     m.sync=m.sync===true;
-    if(m.page!=='l')delete m.page; // A3 landscape; no field = A3 portrait
+    // 'l' = A3 landscape, 's' = screen size (pw × ph), no field = A3 portrait
+    if(m.page==='s'){m.pw=Math.round(+m.pw);m.ph=Math.round(+m.ph);
+      if(!(m.pw>=240&&m.pw<=3000&&m.ph>=320&&m.ph<=4000)){delete m.page;delete m.pw;delete m.ph}}
+    else{if(m.page!=='l')delete m.page;delete m.pw;delete m.ph}
     return m;
 }
 function updNote(){$('store').textContent=syncCfg().on?'Synced with Google Drive'+(syncCfg().email?' · '+syncCfg().email:''):'Stored only on this device · '+lastBackup().toLowerCase()}
