@@ -792,9 +792,18 @@ function liftChip(pid){
   navigator.vibrate?.(12);
 }
 // while dragging, stop the bar (and page) from scrolling under the finger
-chips.addEventListener('touchmove',e=>{if(lp?.drag)e.preventDefault()},{passive:false});
+/* iPad Safari: once a lifted button moves, Safari may still claim the touch for scrolling the bar and send
+   pointercancel, after which no pointer events arrive and the drop was lost (the order snapped back).
+   So a lifted button ignores pointercancel and follows the touch events instead, dropping on touchend. */
+chips.addEventListener('touchmove',e=>{
+  if(!lp?.drag)return;e.preventDefault();
+  const t=e.changedTouches[0];if(t)chipMove({pointerId:lp.pid,clientX:t.clientX,clientY:t.clientY});
+},{passive:false});
+chips.addEventListener('touchend',()=>{if(lp?.drag)dropChip(false)});
+chips.addEventListener('touchcancel',()=>{if(lp?.drag)dropChip(true)});
 chips.addEventListener('contextmenu',e=>{if(e.target.closest('.lc'))e.preventDefault()});
-chips.addEventListener('pointermove',e=>{
+chips.addEventListener('pointermove',e=>chipMove(e));
+function chipMove(e){
   if(!lp||e.pointerId!==lp.pid)return;
   let dx=e.clientX-lp.x0;
   if(!lp.drag){if(Math.hypot(dx,e.clientY-lp.y0)>LP_SLOP){clearTimeout(lp.timer);lp=null}return}
@@ -812,7 +821,7 @@ chips.addEventListener('pointermove',e=>{
   lp.items.forEach((it,i)=>{if(it===lp.b)return;
     const s=lp.from<lp.to&&i>lp.from&&i<=lp.to?-lp.w:lp.from>lp.to&&i<lp.from&&i>=lp.to?lp.w:0;
     it.style.transform=s?`translateX(${s}px)`:''});
-});
+}
 function dropChip(cancel){
   if(!lp)return;clearTimeout(lp.timer);
   const {drag,from,to,id}=lp;lp=null;chips.classList.remove('dragging');
@@ -829,7 +838,7 @@ function dropChip(cancel){
 }
 let chipJustDragged=0;
 chips.addEventListener('pointerup',e=>{if(lp&&e.pointerId===lp.pid)dropChip(false)});
-chips.addEventListener('pointercancel',e=>{if(lp&&e.pointerId===lp.pid)dropChip(true)});
+chips.addEventListener('pointercancel',e=>{if(lp&&e.pointerId===lp.pid&&!lp.drag)dropChip(true)}); // a lifted button: see touchend
 chips.addEventListener('click',e=>{
   if(Date.now()-chipJustDragged<400){e.stopImmediatePropagation();return} // the lift-and-drop isn't a tap
 },true);
