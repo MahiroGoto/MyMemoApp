@@ -155,3 +155,12 @@ Design: `docs/superpowers/specs/2026-12-17-drive-sync-design.md`; plan: `docs/su
   Rust command `save_file`, which opens the Windows Save dialog (tauri-plugin-dialog) and writes the file. No service worker.
 - Tauri sets its own WebView2 flags, so `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (remote debugging) has no effect;
   test the window directly.
+
+## Pages, zoom, bars, swipe (17 Dec 2026, 1.2) — spec `docs/superpowers/specs/2026-12-17-a3-pages-design.md`
+- Page = A3 at true size (96 px/in): portrait 1123 × 1587, landscape 1587 × 1123 (`memo.page='l'`, no field = portrait).
+  Height = NS whole sheets: grows when content or the scroll reaches the end; recomputed (trimmed) on open.
+- Zoom per device (`localStorage mymemo.zoom`, 25–200 %): Ctrl+wheel / Ctrl ± 0, the bottom-left control
+  (A3 shape switch · − % +; % toggles 100 % ⇄ fit width), two-finger pinch. `zoomTo()` scales live, `fit(true)` redraws after 250 ms.
+- Ink is still one bitmap per layer (user's choice): `scaleFor` lowers sharpness on long memos.
+- ≥ 900 px wide: tabs move into the green bar, tools on one thin row (~87 px of chrome).
+- Memo list: swipe a card left → Delete button (past half = delete now); toast with Undo (5 s).
