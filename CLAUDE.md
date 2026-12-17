@@ -126,8 +126,10 @@ Design: `docs/superpowers/specs/2026-12-17-drive-sync-design.md`; plan: `docs/su
 - Conflicts: both kept, the older becomes "<title or first line> (conflict copy)"; edits beat deletes. Before comparing,
   the local copy is tidied with `cleanMemo` like the one from Drive (otherwise identical memos looked different).
 - Tokens: localStorage `greenmemo.syncAuth`; sign-in in progress: localStorage `mymemo.oauth`; settings `greenmemo.sync`.
-- Off in the Android / Windows apps and the artifact (`NATIVE` / `DESKTOP` / `window.claude`). Phase 2: sign-in through
-  the system browser there.
+- **Apps (17 Dec, 1.1):** spec `2026-12-17-app-sync-design.md`. `APP=NATIVE||DESKTOP`: sign-in opens the system browser
+  (Capacitor Browser / Tauri opener) with redirect `<helper>/app-return`; the helper page opens `mymemo://signin?code&state`;
+  the app gets it (Capacitor `appUrlOpen` / tauri deep-link event, single-instance forwards it) → `finishSignIn(link)`.
+  Helper origins include `https://localhost` (Android) and `http://tauri.localhost` (Windows). Off only in the artifact.
 
 ## The user
 

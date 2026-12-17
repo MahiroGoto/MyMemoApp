@@ -34,3 +34,7 @@ Before building an update, raise `versionCode` in `android/app/build.gradle` by 
 
 - `make_icons.py` redraws the launcher icons and splash screens (`python native/make_icons.py`).
 - `www/` and `node_modules/` are generated (git-ignored). After cloning: `cd native; npm install`.
+
+## Drive sync (1.1, versionCode 2)
+`@capacitor/browser` opens Google sign-in in a browser tab; the intent filter `mymemo://signin` in
+`AndroidManifest.xml` brings the answer back (App plugin `appUrlOpen`).

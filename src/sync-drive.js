@@ -1,5 +1,7 @@
 /* MyMemo sync: Google Drive client. Tested in tests/sync-drive.test.js.
-   SyncDrive.create({clientId, helper, redirectUri, store}) -> drive object.
+   SyncDrive.create({clientId, helper, redirectUri, store, openUrl?}) -> drive object.
+   openUrl: in the Android / Windows apps, opens the system browser for sign-in (Google refuses sign-in in an app's web
+   view); the answer comes back as a mymemo://signin link through the helper's /app-return page -> finishSignIn(link).
    Sign-in: authorization code + PKCE by full-page redirect; the helper (sync-helper/, Cloudflare Worker) swaps the code
    and refresh token for access tokens. Tokens stay on this device in store['greenmemo.syncAuth'] = {refresh, access, exp}. */
 const SyncDrive=(()=>{
@@ -9,7 +11,7 @@ const SyncDrive=(()=>{
   const b64url=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   const rand=n=>b64url(crypto.getRandomValues(new Uint8Array(n)));
 
-  function create({clientId,helper,redirectUri,store}){
+  function create({clientId,helper,redirectUri,store,openUrl}){
     const getAuth=()=>{try{return JSON.parse(store.getItem(KEY))||null}catch(e){return null}};
     const setAuth=a=>a?store.setItem(KEY,JSON.stringify(a)):store.removeItem(KEY);
     // fetch that turns "no connection" into SyncError('offline')
@@ -45,14 +47,16 @@ const SyncDrive=(()=>{
       const verifier=rand(48),state=rand(16);
       const challenge=b64url(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
       store.setItem(FLOW,JSON.stringify({verifier,state}));
-      location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+q({client_id:clientId,redirect_uri:redirectUri,response_type:'code',
-        scope:SCOPE,access_type:'offline',prompt:'consent',include_granted_scopes:'true',code_challenge:challenge,code_challenge_method:'S256',state}));
+      const url='https://accounts.google.com/o/oauth2/v2/auth?'+q({client_id:clientId,redirect_uri:redirectUri,response_type:'code',
+        scope:SCOPE,access_type:'offline',prompt:'consent',include_granted_scopes:'true',code_challenge:challenge,code_challenge_method:'S256',state});
+      if(openUrl)await openUrl(url);else location.assign(url);
     }
-    // on page load: finish a sign-in that came back from Google. Returns {email}, or null when this load is not a sign-in.
-    async function finishSignIn(){
-      const p=new URLSearchParams(location.search);if(!p.has('code')&&!p.has('error'))return null;
+    // finish a sign-in that came back from Google: on page load (web), or from a mymemo://signin link (apps).
+    // Returns {email}, or null when there is no sign-in answer.
+    async function finishSignIn(link){
+      const p=link?new URL(link).searchParams:new URLSearchParams(location.search);if(!p.has('code')&&!p.has('error'))return null;
       let flow=null;try{flow=JSON.parse(store.getItem(FLOW))}catch(e){}
-      store.removeItem(FLOW);history.replaceState(history.state,'',location.pathname);
+      store.removeItem(FLOW);if(!link)history.replaceState(history.state,'',location.pathname);
       if(p.has('error')||!flow||p.get('state')!==flow.state)throw new SyncError('denied');
       keep(await helperCall('/token',{code:p.get('code'),code_verifier:flow.verifier,redirect_uri:redirectUri}));
       return {email:(await api('GET',API+'/about?fields=user(emailAddress)'))?.user?.emailAddress||''};

@@ -22,3 +22,7 @@ Output: `src-tauri\target\release\bundle\nsis\MyMemo_<ver>_x64-setup.exe` (and t
 For a new release raise `version` in `src-tauri/tauri.conf.json` (and `Cargo.toml`); the installer replaces the old app
 and keeps the memos. Icons: `python make_icon.py` then `npx tauri icon app-icon.png` (delete the android/ios folders it adds).
 The first build takes ~7 min (Rust compiles all crates); later builds are faster.
+
+## Drive sync (1.1.0)
+`tauri-plugin-deep-link` registers `mymemo://` (installer + `register_all` at start), `tauri-plugin-single-instance`
+forwards a link to the open window, `tauri-plugin-opener` opens the browser for Google sign-in.

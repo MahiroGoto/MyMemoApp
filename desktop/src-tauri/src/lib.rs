@@ -1,4 +1,5 @@
 use base64::Engine;
+use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
 
 /// Save a file the page made (PNG export, backup JSON): ask where with Windows' Save dialog, then write it.
@@ -30,6 +31,25 @@ async fn save_file(app: tauri::AppHandle, name: String, data_base64: String) -> 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // one MyMemo window: opening a mymemo:// link (the Google sign-in answer) while MyMemo runs hands the link to
+        // the open window (as a deep-link event) instead of starting a second copy, and brings that window forward
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            // make sure Windows sends mymemo:// links to this copy of MyMemo (the installer registers it too)
+            #[cfg(windows)]
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                app.deep_link().register_all()?;
+            }
+            Ok(())
+        })
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![save_file])
         .run(tauri::generate_context!())

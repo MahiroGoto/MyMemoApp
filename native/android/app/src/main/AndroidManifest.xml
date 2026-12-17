@@ -22,6 +22,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- mymemo://signin: the Google sign-in answer, handed back by the sync helper's /app-return page -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="mymemo" android:host="signin" />
+            </intent-filter>
+
         </activity>
 
         <provider

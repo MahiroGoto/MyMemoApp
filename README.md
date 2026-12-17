@@ -40,7 +40,8 @@ each device (PC browser, iPad Safari, phone browser).
 - Offline edits wait and go up later. If a memo was changed on two devices at once, both versions are kept: the
   older one becomes "… (conflict copy)". An edit beats a delete.
 - The dot on the cloud icon: green synced, pulsing busy, grey offline, orange "sign in again".
-- Not in the Android and Windows apps yet (Google's sign-in needs the browser there).
+- **Android and Windows apps (1.1):** the same switch. Sign-in opens your browser; afterwards it hands you back to
+  MyMemo (allow "Open MyMemo?", or tap **Back to MyMemo**).
 - Sign-in goes through a small helper on Cloudflare (`sync-helper/`, it keeps the Google client secret).
   Setup notes are in its README.
 
