@@ -24,7 +24,8 @@ function fakeDrive(){
 function device(drive,clean=m=>m&&typeof m.id==='string'?m:null){
   const memos=new Map(),st=new Map(),applied=[];let settings={on:true,folderId:null,lastPoll:null},state=null,ids=0;
   const e=SyncEngine.create({drive,core:SyncCore,
-    getMemo:id=>memos.get(id),allMemos:()=>[...memos.values()],
+    // like the page: the sync loop only sees memos whose switch is on
+    getMemo:id=>{const m=memos.get(id);return m&&m.sync!==false?m:undefined},allMemos:()=>[...memos.values()].filter(m=>m.sync!==false),
     putMemo:m=>{memos.set(m.id,structuredClone(m))},deleteMemo:id=>{memos.delete(id)},
     clean,
     stGet:async id=>structuredClone(st.get(id)),stPut:async r=>{st.set(r.id,structuredClone(r))},stDel:async id=>{st.delete(id)},stAll:async()=>[...st.values()].map(r=>structuredClone(r)),
@@ -102,3 +103,21 @@ test('a memo that differs only by tidying is not a conflict',async()=>{
   A.memos.get('m1').updated=tick();B.memos.get('m1').updated=tick();
   await B.e.syncOnce();await A.e.syncOnce();await B.e.syncOnce();
   assert.equal(A.memos.size,1);assert.equal(B.memos.size,1)});
+
+test('a memo switched off leaves Drive and the other device, and stays here',async()=>{
+  const g=fakeDrive(),A=device(g),B=device(g);
+  A.add('m1','Private');await A.e.syncOnce();await B.e.syncOnce();assert.deepEqual(titles(B),['Private']);
+  A.memos.get('m1').sync=false;await A.e.removed('m1');await A.e.syncOnce();await B.e.syncOnce();
+  assert.deepEqual(titles(B),[]);assert.deepEqual(titles(A),['Private'])});
+test('a memo switched back on returns to the other device',async()=>{
+  const g=fakeDrive(),A=device(g),B=device(g);
+  A.add('m1','Back');await A.e.syncOnce();await B.e.syncOnce();
+  A.memos.get('m1').sync=false;await A.e.removed('m1');await A.e.syncOnce();await B.e.syncOnce();
+  A.memos.get('m1').sync=true;await A.e.shared('m1');await A.e.syncOnce();await B.e.syncOnce();
+  assert.deepEqual(titles(B),['Back'])});
+test('off then on before a sync sends no delete',async()=>{
+  const g=fakeDrive(),A=device(g),B=device(g);
+  A.add('m1','Kept');await A.e.syncOnce();await B.e.syncOnce();
+  A.memos.get('m1').sync=false;await A.e.removed('m1');A.memos.get('m1').sync=true;await A.e.shared('m1');
+  await A.e.syncOnce();await B.e.syncOnce();
+  assert.deepEqual(titles(B),['Kept']);assert.equal(A.st.get('m1').pendingDelete,undefined)});

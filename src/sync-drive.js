@@ -70,6 +70,10 @@ const SyncDrive=(()=>{
         body:JSON.stringify({name:'MyMemo sync',mimeType:'application/vnd.google-apps.folder',appProperties:{mymemo:'folder'}})});
       return made.id;
     }
+    // a file's revision = the tag our last upload wrote (appProperties.rev). Drive's own "version" number is not used:
+    // Drive raises it by itself a few seconds after an upload, which made a device take its own upload for a change
+    // made elsewhere. Files from before the tag fall back to Drive's number.
+    const revOf=f=>f.appProperties?.rev||String(f.version);
     // memo files in the folder, changed after sinceIso (all when null)
     async function list(folderId,sinceIso){
       let out=[],pageToken;
@@ -77,22 +81,22 @@ const SyncDrive=(()=>{
       do{
         const o={q:query,fields:'nextPageToken,files(id,version,modifiedTime,appProperties)',pageSize:'1000',spaces:'drive'};if(pageToken)o.pageToken=pageToken;
         const r=await api('GET',API+'/files?'+q(o));
-        for(const f of r?.files||[])if(f.appProperties?.memoId)out.push({fileId:f.id,memoId:f.appProperties.memoId,version:String(f.version),modifiedTime:f.modifiedTime,deleted:f.appProperties.deleted==='1'});
+        for(const f of r?.files||[])if(f.appProperties?.memoId)out.push({fileId:f.id,memoId:f.appProperties.memoId,version:revOf(f),modifiedTime:f.modifiedTime,deleted:f.appProperties.deleted==='1'});
         pageToken=r?.nextPageToken;
       }while(pageToken);
       return out;
     }
-    async function version(fileId){const r=await api('GET',API+'/files/'+fileId+'?'+q({fields:'version,trashed'}));return !r||r.trashed?null:String(r.version)}
+    async function version(fileId){const r=await api('GET',API+'/files/'+fileId+'?'+q({fields:'version,trashed,appProperties'}));return !r||r.trashed?null:revOf(r)}
     async function download(fileId){return api('GET',API+'/files/'+fileId+'?alt=media')}
     async function upload({folderId,fileId,memoId,body,deleted}){
-      const meta={name:memoId+'.json',mimeType:'application/json',appProperties:{memoId,deleted:deleted?'1':'0'}};
+      const meta={name:memoId+'.json',mimeType:'application/json',appProperties:{memoId,deleted:deleted?'1':'0',rev:rand(12)}};
       if(!fileId)meta.parents=[folderId];
       const bd='mymemo'+rand(12);
       const data=`--${bd}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${bd}\r\ncontent-type: application/json\r\n\r\n${JSON.stringify(body)}\r\n--${bd}--`;
       const r=await api(fileId?'PATCH':'POST',UP+'/files'+(fileId?'/'+fileId:'')+'?'+q({uploadType:'multipart',fields:'id,version,modifiedTime'}),
         {headers:{'content-type':'multipart/related; boundary='+bd},body:data});
       if(!r)throw new SyncError('http',404);
-      return {fileId:r.id,version:String(r.version),modifiedTime:r.modifiedTime};
+      return {fileId:r.id,version:meta.appProperties.rev,modifiedTime:r.modifiedTime};
     }
     return {signIn,finishSignIn,signedIn,signOut,token,ensureFolder,list,version,download,upload};
   }

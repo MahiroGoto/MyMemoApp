@@ -41,3 +41,6 @@ test('tombstone shape',()=>assert.deepEqual(tombstone('m1',42),{id:'m1',deleted:
 test('an untitled conflict copy is named after its first line',()=>{
   const r=resolveConflict({id:'m1',title:'',plain:'new text',updated:9,layers:[1]},{id:'m1',title:'',plain:'Shopping list\nmilk',updated:5,layers:[2]},'m2',100);
   assert.equal(r.copy.title,'Shopping list (conflict copy)')});
+
+test('sameContent ignores the sync flag',()=>{
+  assert.equal(sameContent({id:'m',title:'a',sync:true},{id:'m',title:'a'}),true)});

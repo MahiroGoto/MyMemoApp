@@ -17,7 +17,7 @@ const SyncCore=(()=>{
   }
   // stable JSON (sorted keys) of a memo without its "updated" stamp
   const canon=v=>Array.isArray(v)?'['+v.map(canon).join(',')+']'
-    :v&&typeof v==='object'?'{'+Object.keys(v).filter(k=>k!=='updated').sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}'
+    :v&&typeof v==='object'?'{'+Object.keys(v).filter(k=>k!=='updated'&&k!=='sync').sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}'
     :JSON.stringify(v);
   const sameContent=(a,b)=>canon(a)===canon(b);
   // both sides changed: the newer keeps the memo, the other is kept as a new "(conflict copy)" memo

@@ -51,11 +51,12 @@ test('upload of a new memo: POST multipart with folder + appProperties',async()=
     assert.ok(b.includes('"parents":["F1"]'));assert.ok(b.includes('"name":"m1.json"'));assert.ok(b.includes('"deleted":"0"'));assert.ok(b.includes('"title":"Hi"'));
     return J({id:'new',version:'1',modifiedTime:'t'})}]]);
   const {d}=fresh(valid);
-  assert.deepEqual(await d.upload({folderId:'F1',fileId:null,memoId:'m1',body:{id:'m1',title:'Hi'},deleted:false}),{fileId:'new',version:'1',modifiedTime:'t'})});
+  const up=await d.upload({folderId:'F1',fileId:null,memoId:'m1',body:{id:'m1',title:'Hi'},deleted:false});
+  assert.equal(up.fileId,'new');assert.equal(up.modifiedTime,'t');assert.match(up.version,/^[\w-]{16}$/)});
 test('upload over an existing file: PATCH, no parents, tombstone flag',async()=>{
   stub([[/PATCH https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files\/f9\?uploadType=multipart/,c=>{
     assert.ok(!c.init.body.includes('parents'));assert.ok(c.init.body.includes('"deleted":"1"'));return J({id:'f9',version:'4',modifiedTime:'t'})}]]);
-  const {d}=fresh(valid);assert.equal((await d.upload({folderId:'F1',fileId:'f9',memoId:'m1',body:{id:'m1',deleted:true},deleted:true})).version,'4')});
+  const {d}=fresh(valid);assert.equal((await d.upload({folderId:'F1',fileId:'f9',memoId:'m1',body:{id:'m1',deleted:true},deleted:true})).version.length,16)});
 test('ensureFolder finds the app folder, else creates it',async()=>{
   stub([[/GET .*drive\/v3\/files\?/,()=>J({files:[]})],[/POST https:\/\/www\.googleapis\.com\/drive\/v3\/files\?/,c=>{
     const m=JSON.parse(c.init.body);assert.equal(m.name,'MyMemo sync');assert.equal(m.appProperties.mymemo,'folder');return J({id:'NEWF'})}]]);
@@ -73,3 +74,15 @@ test('a sign-in answer with the wrong state is refused',async()=>{
   const {d,store}=fresh(null);store.setItem('mymemo.oauth',JSON.stringify({verifier:'V1',state:'S1'}));
   globalThis.location={search:'?state=EVIL&code=C1',pathname:'/'};globalThis.history={state:null,replaceState(){}};stub([]);
   await assert.rejects(d.finishSignIn(),e=>e.kind==='denied');assert.equal(calls.length,0)});
+
+test('the revision is our own tag, not Drive\'s number (Drive raises that by itself after an upload)',async()=>{
+  let sent=null;
+  stub([[/POST .*upload/,c=>{sent=c.init.body;return J({id:'new',version:'1',modifiedTime:'t'})}],
+        [/GET .*files\/new\?/,()=>J({version:'2',trashed:false,appProperties:{memoId:'m1',deleted:'0',rev:'TAG'}})],
+        [/GET .*files\?/,()=>J({files:[{id:'new',version:'2',modifiedTime:'t',appProperties:{memoId:'m1',deleted:'0',rev:'TAG'}},{id:'old',version:'5',modifiedTime:'t',appProperties:{memoId:'m2',deleted:'0'}}]})]]);
+  const {d}=fresh(valid);
+  const up=await d.upload({folderId:'F1',fileId:null,memoId:'m1',body:{id:'m1'},deleted:false});
+  const tag=JSON.parse(sent.split('\r\n\r\n')[1].split('\r\n')[0]).appProperties.rev;
+  assert.ok(tag&&tag.length>=8);assert.equal(up.version,tag);
+  assert.equal(await d.version('new'),'TAG');
+  assert.deepEqual((await d.list('F1',null)).map(f=>f.version),['TAG','5'])});
