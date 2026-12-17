@@ -31,7 +31,10 @@ A soft green memo app for phone and tablet (Android + iPad): type, draw and add 
 Turn it on with the cloud icon on the memo list → **Sync with Google Drive**, and sign in with Google. Do the same on
 each device (PC browser, iPad Safari, phone browser).
 
-- Each memo is one file in the Drive folder **MyMemo sync**. MyMemo can only see files it made itself.
+- **Each memo has its own switch:** the cloud button beside a memo's title (filled green = synced). New memos stay
+  on the device until you turn theirs on. Turning it off removes the memo from Drive and from your other devices;
+  it stays on this one. Synced memos show a small cloud on the memo list.
+- Each synced memo is one file in the Drive folder **MyMemo sync**. MyMemo can only see files it made itself.
 - Changes go up about 2 s after you stop typing. Other devices check every 15 s while the app is open, and an
   open memo updates in place.
 - Offline edits wait and go up later. If a memo was changed on two devices at once, both versions are kept: the

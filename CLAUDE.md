@@ -116,6 +116,13 @@ Design: `docs/superpowers/specs/2026-12-17-drive-sync-design.md`; plan: `docs/su
   `npx wrangler secret put`; never in the repo). Deploy: `cd sync-helper; npx wrangler deploy` (node env on PATH).
 - Drive: folder `MyMemo sync`, one `<memoId>.json` per memo (appProperties memoId / deleted). Deletes leave a small
   tombstone file. Revision = Drive `version`. Push 2 s after an edit, poll 15 s while visible, backoff 15/60/300 s.
+- **Per-memo switch** (17 Dec, spec `2026-12-17-memo-sync-switch-design.md`): memo field `sync`; new memos `false`, memos
+  from Drive `true`; old memos migrate once at sync start (true if they have a sync record). The engine only sees memos
+  with `sync` on (page filters getMemo/allMemos). Off = `sync.removed(id)` (tombstone: other devices delete it, this one
+  keeps it); on = `sync.shared(id)` (cancels an unsent tombstone). `#msync` button beside the title; list mark `.syncm`.
+- **Revision = our own tag** `appProperties.rev` written by each upload (Drive's `version` rises by itself a few
+  seconds after an upload, so it made devices take their own uploads for changes made elsewhere). Old files fall back
+  to `version`.
 - Conflicts: both kept, the older becomes "<title or first line> (conflict copy)"; edits beat deletes. Before comparing,
   the local copy is tidied with `cleanMemo` like the one from Drive (otherwise identical memos looked different).
 - Tokens: localStorage `greenmemo.syncAuth`; sign-in in progress: localStorage `mymemo.oauth`; settings `greenmemo.sync`.
