@@ -68,4 +68,7 @@ self.addEventListener('fetch',e=>{
 # Android app (Capacitor, in native/): the same page without the home-screen-app (PWA) parts
 os.makedirs('native/www', exist_ok=True)
 open('native/www/index.html','w',encoding='utf-8').write(src.replace('<!--PWA-->', '<meta name="app-version" content="'+ver+'">'))
+# Windows app (Tauri, in desktop/): the same page
+os.makedirs('desktop/www', exist_ok=True)
+open('desktop/www/index.html','w',encoding='utf-8').write(src.replace('<!--PWA-->', '<meta name="app-version" content="'+ver+'">'))
 print('built', ver)

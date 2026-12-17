@@ -6,6 +6,8 @@ A soft green memo app for phone and tablet (Android + iPad): type, draw and add 
 - On iPad/iPhone, the home-screen app and a Safari tab keep **separate** memos: write in the installed app.
 - Works offline. Memos are stored only on the device (IndexedDB) — nothing is sent to a server.
 - Updates: when a new version is published, the app shows **"New version ready — tap to update"**.
+- **Android app:** a Capacitor build of the same page (`native/`). **Windows app:** a Tauri build (`desktop/`), installed
+  with `MyMemo_<ver>_x64-setup.exe`; Export and Backup open the Windows Save dialog. Each keeps its own memos.
 
 ## Features
 

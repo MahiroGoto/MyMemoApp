@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MyMemo",
+  "version": "1.0.0",
+  "identifier": "com.mahirogoto.mymemo",
+  "build": { "frontendDist": "../www" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      { "title": "MyMemo", "width": 1100, "height": 820, "minWidth": 360, "minHeight": 480, "center": true }
+    ],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "KURAHA",
+    "shortDescription": "Memos you can type, draw and layer pictures on",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": { "installMode": "currentUser", "languages": ["English", "Japanese"] }
+    }
+  }
+}

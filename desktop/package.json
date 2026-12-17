@@ -1,0 +1,8 @@
+{
+  "name": "mymemo-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "MyMemo as a Windows app (Tauri 2). The page in ../src is copied into www/ by ../src/build.py.",
+  "scripts": { "tauri": "tauri", "build": "tauri build", "icon": "tauri icon app-icon.png" },
+  "devDependencies": { "@tauri-apps/cli": "2.13.1" }
+}

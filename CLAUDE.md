@@ -116,3 +116,12 @@ Republish `src/index.html` there too if it should stay in step.
 - Leaving the Type tab clears the text caret as well as blurring: on Android a live caret swallowed the first
   stroke (no pointermove reached the page). The drawing surface also cancels `touchstart` so the browser starts no
   gesture of its own there.
+
+## Windows app (desktop/)
+
+- Tauri 2 shell around the same page: `src/build.py` also writes `desktop/www/index.html`. Build steps in
+  `desktop/README.md`. NSIS installer, current-user install, identifier `com.mahirogoto.mymemo`.
+- In the page, `DESKTOP` (= `window.__TAURI__?.core`) switches `saveFile` to `desktopSave`: the bytes go as base64 to the
+  Rust command `save_file`, which opens the Windows Save dialog (tauri-plugin-dialog) and writes the file. No service worker.
+- Tauri sets its own WebView2 flags, so `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (remote debugging) has no effect;
+  test the window directly.

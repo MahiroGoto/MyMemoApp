@@ -1099,6 +1099,12 @@ let expBlob=null,dl=null;
 // Android app (Capacitor): a WebView can't download or use Web Share, so write the file to the app's
 // cache and open Android's share sheet (Save to Drive, Files, Photos, …)
 const NATIVE=!!window.Capacitor?.isNativePlatform?.();
+// Windows app (Tauri): files go through the Windows Save dialog (save_file in desktop/src-tauri/src/lib.rs)
+const DESKTOP=!!window.__TAURI__?.core;
+async function desktopSave(blob,name){
+  const b=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));
+  return await window.__TAURI__.core.invoke('save_file',{name,dataBase64:btoa(s)})?'saved':'cancel';
+}
 async function nativeSave(blob,name){
   const {Filesystem,Share}=window.Capacitor.Plugins;
   const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
@@ -1108,6 +1114,7 @@ async function nativeSave(blob,name){
 }
 async function saveFile(blob,name){
   if(NATIVE)return nativeSave(blob,name);
+  if(DESKTOP)return desktopSave(blob,name);
   if(dl){try{await dl.save({filename:name,data:blob});return 'saved'}catch(e){if(e?.code==='declined')return 'cancel';if(!/host_unavailable|unavailable/.test(e?.code||''))throw e}}
   const tries=[new File([blob],name,{type:blob.type})];
   if(/\.json$/.test(name))tries.push(new File([blob],name.replace(/\.json$/,'.txt'),{type:'text/plain'}));
@@ -1219,7 +1226,7 @@ async function boot(d){
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 (async()=>{try{dl=await window.claude?.use?.('downloads')}catch(e){}})();
 // home-screen app: offline support + "new version ready" bar (same idea as LifeApp)
-if('serviceWorker' in navigator&&!window.claude&&!NATIVE&&(location.protocol==='https:'||location.hostname==='localhost')){
+if('serviceWorker' in navigator&&!window.claude&&!NATIVE&&!DESKTOP&&(location.protocol==='https:'||location.hostname==='localhost')){
   const hadController=!!navigator.serviceWorker.controller; // an installed version is already running
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController)$('updateBar').hidden=false});
   navigator.serviceWorker.register('sw.js').then(reg=>{
