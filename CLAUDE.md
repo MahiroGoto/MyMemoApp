@@ -26,7 +26,8 @@ GitHub Pages serves the repository root of `main`.
 
 The same page also runs as a Claude artifact ("MyMemo",
 https://claude.ai/artifact/4pA1Vkqaud6vPpPfKxoLh3), slug `1ee0ecc5-4327-4bdc-887c-b8ed9ecc051e`.
-Republish `src/index.html` there too if it should stay in step.
+Republish `desktop/www/index.html` there (after `src/build.py`): since the Drive sync, `src/index.html` alone lacks the inlined
+`src/sync-core.js` / `src/sync-drive.js` (the `<!--SYNC-->` marker).
 - The `<!--PWA-->` marker in the source is where the build inserts the manifest, icon and version tags. In the artifact it stays an empty comment.
 - Service-worker code only runs outside Claude: it checks `!window.claude`.
 - Inside Claude, PNG and backup saving use the artifact `downloads` capability.
