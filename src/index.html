@@ -615,6 +615,7 @@ function renderLayers(){
     }
     seen.add(l.id);
     el.style.zIndex=i+1;el.style.opacity=l.opacity;el.style.display=l.visible?'':'none';
+    if(l.type==='text'){el.style.top=(+l.top||0)+'px';el.style.color=l.color||''} // where it starts, and its own colour
     if(l.type==='image'){keepOn(l);Object.assign(el.style,{left:l.x+'px',top:l.y+'px',width:l.w+'px',height:l.h+'px'})}
   });
   let gone=false;
@@ -720,7 +721,8 @@ function renderPanel(){
   $('actCtl').innerHTML=a?`<div class="ctl"><label for="lname">Name</label><input id="lname" maxlength="40" value="${esc(a.name)}" autocomplete="off" enterkeyhint="done"><span></span></div>
     <p class="hint">${a.type==='image'?'Drag the picture to move it · pinch with two fingers or drag the round corner handle to resize.':a.type==='ink'?'Switch to Draw to sketch on this layer.':'Text sits on this layer; switch to Type to edit it.'}</p>
     <div class="ctl"><label for="op">Opacity</label><input type="range" id="op" min="5" max="100" value="${Math.round(a.opacity*100)}"><output>${Math.round(a.opacity*100)}%</output>
-    ${a.type==='image'?`<label for="sz">Size</label><input type="range" id="sz" min="10" max="300" value="${Math.round(a.w/W*100)}"><output>${Math.round(a.w/W*100)}%</output>`:''}</div>`:'';
+    ${a.type==='image'?`<label for="sz">Size</label><input type="range" id="sz" min="10" max="300" value="${Math.round(a.w/W*100)}"><output>${Math.round(a.w/W*100)}%</output>`:''}</div>${a.type==='text'?`<div class="grp full" id="lcol"><span class="lbl">Text colour</span>${TCOLS.map(c=>`<button class="sw" data-lc="${c}" style="background:${c}" aria-pressed="${(a.color||TCOLS[0])===c}" aria-label="Layer text colour ${c}"></button>`).join('')}</div>
+    <p class="hint">Text on this layer uses this colour, unless you gave some words their own colour in Type.</p>`:''}`:'';
   $('paper').innerHTML=PAPERS.map(([k,l])=>`<button class="chip" data-p="${k}" aria-pressed="${cur.paper===k}">${l}</button>`).join('');
 }
 $('lays').addEventListener('click',e=>{
@@ -736,6 +738,11 @@ $('lays').addEventListener('click',e=>{
   renderLayers();if(a==='pick'){if(l.type==='text')setEd(id);save(cur)}else{summarize();persist(cur)}fit();
 });
 $('actCtl').addEventListener('pointerdown',e=>{if(e.target.type==='range')remember()});
+$('actCtl').addEventListener('click',e=>{
+  const b=e.target.closest('[data-lc]');const a=activeLayer();if(!b||a?.type!=='text')return;
+  remember();a.color=b.dataset.lc===TCOLS[0]&&a.id==='t'?undefined:b.dataset.lc;
+  renderLayers();persist(cur);renderPanel();
+});
 $('actCtl').addEventListener('input',e=>{
   const a=activeLayer();if(!a)return;
   if(e.target.id==='lname'){const v=e.target.value.trim();if(v){a.name=v;const n=$('lays').querySelector(`.on .nm`);if(n)n.textContent=v;renderChips();persist(cur)}return}const v=+e.target.value;e.target.nextElementSibling.textContent=v+'%';
@@ -771,10 +778,22 @@ function addInkLayer(go){
   renderLayers();persist(cur);
   if(go){if(tab!=='draw')setTab('draw');toast(`Added “${l.name}”`)}else toast(`Added “${l.name}” · switch to Draw to sketch`);
 }
+/* Default colours for new text layers, so each layer reads apart at a glance (black stays the first layer's).
+   The first colour not already used by another text layer is taken. It can be changed in Layers → Text colour. */
+const LAYER_TCOLS=['#2f5d8a','#2f6b45','#c0392b','#7a4f9a','#8a5a2b','#d9822b'];
+function nextTextColour(){const used=new Set(textLayers().map(l=>l.color||TCOLS[0]));return LAYER_TCOLS.find(c=>!used.has(c))||LAYER_TCOLS[textLayers().length%LAYER_TCOLS.length]}
+// a new text layer starts just below the lowest text on the page (padding: 18 top, 40 bottom)
+function belowText(){
+  let b=0;
+  for(const l of textLayers()){const el=els.get(l.id);if(!el||!l.visible||!textOf(el).trim())continue;b=Math.max(b,el.offsetTop+el.offsetHeight-40)}
+  return b?Math.round(b-6):0;
+}
 function addTextLayer(){
-  remember();const l={id:uid('l'),type:'text',name:nextName('text'),visible:true,opacity:1,html:''};addLayer(l);
+  remember();const l={id:uid('l'),type:'text',name:nextName('text'),visible:true,opacity:1,html:'',top:belowText(),color:nextTextColour()};addLayer(l);
   renderLayers();persist(cur);
-  setTab('type');setEd(l.id);ed.focus();
+  setTab('type');setEd(l.id);ed.focus();fit();
+  // bring the new layer's first line into view, below the floating buttons
+  pad.scrollTop=Math.max(0,(l.top||0)*K-60);
   toast(`Typing on “${l.name}”`);
 }
 $('addText').addEventListener('click',addTextLayer);
@@ -810,7 +829,7 @@ async function addImage(file){
 function contentBottom(){
   let b=0;
   for(const l of cur.layers){
-    if(l.type==='text'&&l.visible)b=Math.max(b,els.get(l.id)?.offsetHeight||0);
+    if(l.type==='text'&&l.visible){const el=els.get(l.id);if(el)b=Math.max(b,el.offsetTop+el.offsetHeight)}
     if(l.type==='image'&&l.visible)b=Math.max(b,l.y+l.h);
     if(l.strokes)for(const s of l.strokes)for(let i=1;i<s.p.length;i+=2)if(s.p[i]>b)b=s.p[i];
   }
@@ -1133,7 +1152,8 @@ $('bkFile').addEventListener('change',async e=>{
     if(!m||typeof m.id!=='string'||!Array.isArray(m.layers))continue;
     m.layers=m.layers.filter(l=>l&&['text','ink','image'].includes(l.type)&&(l.type!=='image'||/^data:image\/(png|jpe?g|gif|webp);base64,/.test(l.src||'')));
     if(!m.layers.some(l=>l.id==='t'))m.layers.unshift({id:'t',type:'text',name:'Text',visible:true,opacity:1});
-    m.layers.forEach(l=>{if(l.type==='text'&&l.id!=='t')l.html=clean(String(l.html||''))});
+    m.layers.forEach(l=>{if(l.type!=='text')return;if(l.id!=='t')l.html=clean(String(l.html||''));
+      l.top=Math.max(0,Math.min(1e5,+l.top||0));if(!/^#[0-9a-f]{6}$/i.test(l.color||''))delete l.color});
     m.layers.forEach(l=>{l.name=String(l.name||l.type).slice(0,40);l.opacity=Math.min(1,Math.max(.05,+l.opacity||1));l.visible=l.visible!==false;if(l.type==='ink'&&!Array.isArray(l.strokes))l.strokes=[]});
     if(!m.layers.some(l=>l.id===m.active))m.active=m.layers.at(-1).id;
     m.html=clean(m.html);m.title=String(m.title||'');m.plain=String(m.plain||'');m.chars=+m.chars||0;

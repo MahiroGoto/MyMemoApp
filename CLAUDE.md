@@ -51,6 +51,9 @@ Republish `src/index.html` there too if it should stay in step.
   (＋ → Text layer, or Layers → Text layer) are full-page too and keep their text in `layer.html`.
   `ed` = the element of the text layer being typed into (`setEd`), `memo.textActive` remembers it.
   `memo.plain` / `chars` cover all text layers (`summarize`). Only layer `t` can't be deleted.
+- Text layer fields: `top` (logical px where it starts; a new one starts just below the lowest text) and `color`
+  (its default text colour; new layers take the next unused colour of `LAYER_TCOLS`). Layers → "Text colour" changes it.
+  Colours given to words in Type (`foreColor`) override the layer colour.
 - Layer order runs bottom → top.
 
 **Page geometry**
