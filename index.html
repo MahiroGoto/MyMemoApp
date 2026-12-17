@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyMemo">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="b7a37a8d">
+<meta name="app-version" content="eae252dc">
 <title>MyMemo</title>
 <meta name="claude:search" content="MyMemo, a soft green mobile memo app that keeps memos only on the phone. A list shows each memo's date, character count and title, with a round plus button. Inside a memo you type with per-character size and colour, draw with your finger in pen, marker, dashed or dotted lines, add photos you can drag and pinch to resize, stack everything in named layers, pick white, dot-grid or square-grid paper, export a PNG and back everything up to a file. Like a notes, sketchbook or layered drawing app.">
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
@@ -133,6 +133,10 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 .lc.on{background:#2f6b45;box-shadow:0 0 0 2px #fff,0 2px 8px #0003}
 .lc.off{opacity:.55}
 .lc.add{padding:0;width:40px;justify-content:center}
+.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:transform .15s}
+#chips.dragging{overflow-x:hidden}
+#chips.dragging .lc{transition:transform .15s}
+.lc.lift{transition:none!important;z-index:2;position:relative;box-shadow:0 0 0 2px #fff,0 8px 20px #0005;background:#2f6b45}
 .lc.add svg{width:20px;height:20px}
 #pad{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;background:#e9efe9}
 #wrap{position:relative;overflow:hidden}
@@ -581,6 +585,70 @@ function renderChips(){
   chips.querySelector('.on')?.scrollIntoView?.({block:'nearest',inline:'nearest'});
 }
 chips.addEventListener('pointerdown',e=>{if(e.target.closest('.lc'))e.preventDefault()});
+
+/* ---- long-press a layer button, then drag it left/right to change the layer order ----
+   The bar lists the top layer on the left. A quick swipe still scrolls the bar; holding ~0.4 s lifts the button. */
+let lp=null; // {b, id, x0, y0, timer, drag, items, from, to, w}
+const LP_MS=400,LP_SLOP=8;
+chips.addEventListener('pointerdown',e=>{
+  const b=e.target.closest('.lc');if(!b||b.dataset.add||!cur||lp)return;
+  lp={b,id:b.dataset.id,x0:e.clientX,y0:e.clientY,pid:e.pointerId,drag:false};
+  lp.timer=setTimeout(()=>liftChip(e.pointerId),LP_MS);
+});
+function liftChip(pid){
+  if(!lp||lp.drag)return;
+  const items=[...chips.querySelectorAll('.lc:not(.add)')];
+  lp.items=items;lp.from=lp.to=items.indexOf(lp.b);
+  lp.w=lp.b.getBoundingClientRect().width+6; // button width + gap
+  lp.sl0=chips.scrollLeft;
+  // resting centres, measured once (the buttons animate while sliding aside, so don't measure them later)
+  lp.cs=items.map(it=>{const r=it.getBoundingClientRect();return r.left+r.width/2});
+  lp.drag=true;lp.b.classList.add('lift');chips.classList.add('dragging');
+  try{chips.setPointerCapture(pid)}catch(e){}
+  navigator.vibrate?.(12);
+}
+// while dragging, stop the bar (and page) from scrolling under the finger
+chips.addEventListener('touchmove',e=>{if(lp?.drag)e.preventDefault()},{passive:false});
+chips.addEventListener('contextmenu',e=>{if(e.target.closest('.lc'))e.preventDefault()});
+chips.addEventListener('pointermove',e=>{
+  if(!lp||e.pointerId!==lp.pid)return;
+  let dx=e.clientX-lp.x0;
+  if(!lp.drag){if(Math.hypot(dx,e.clientY-lp.y0)>LP_SLOP){clearTimeout(lp.timer);lp=null}return}
+  // follow the finger; scroll the bar when near its ends
+  const cr=chips.getBoundingClientRect();
+  if(e.clientX<cr.left+30)chips.scrollLeft-=8;else if(e.clientX>cr.right-30)chips.scrollLeft+=8;
+  dx+=chips.scrollLeft-lp.sl0; // stay under the finger while the bar auto-scrolls
+  lp.b.style.transform=`translateX(${dx}px) scale(1.06)`;
+  // where would it land? compare the finger with the other buttons' centres
+  const n=lp.items.length;let to=lp.from;
+  const cx=lp.cs[lp.from]+dx; // the dragged button's centre, in the bar as it was at lift time
+  lp.cs.forEach((c,i)=>{if(i>lp.from&&cx>c)to=Math.max(to,i);if(i<lp.from&&cx<c)to=Math.min(to,i)});
+  lp.to=Math.max(0,Math.min(n-1,to));
+  // make room: the buttons between from and to slide over by one button width
+  lp.items.forEach((it,i)=>{if(it===lp.b)return;
+    const s=lp.from<lp.to&&i>lp.from&&i<=lp.to?-lp.w:lp.from>lp.to&&i<lp.from&&i>=lp.to?lp.w:0;
+    it.style.transform=s?`translateX(${s}px)`:''});
+});
+function dropChip(cancel){
+  if(!lp)return;clearTimeout(lp.timer);
+  const {drag,from,to,id}=lp;lp=null;chips.classList.remove('dragging');
+  if(!drag)return;
+  chipJustDragged=Date.now();
+  if(!cancel&&from!==to&&cur){
+    // the bar is top-first; cur.layers is bottom-first
+    remember();
+    const bar=cur.layers.slice().reverse(),[m]=bar.splice(from,1);bar.splice(to,0,m);
+    cur.layers=bar.reverse();
+    renderLayers();persist(cur);fit();
+    toast(`“${m.name}” moved ${to<from?'up':'down'}`);
+  }else renderChips();
+}
+let chipJustDragged=0;
+chips.addEventListener('pointerup',e=>{if(lp&&e.pointerId===lp.pid)dropChip(false)});
+chips.addEventListener('pointercancel',e=>{if(lp&&e.pointerId===lp.pid)dropChip(true)});
+chips.addEventListener('click',e=>{
+  if(Date.now()-chipJustDragged<400){e.stopImmediatePropagation();return} // the lift-and-drop isn't a tap
+},true);
 chips.addEventListener('click',e=>{
   const b=e.target.closest('.lc');if(!b||!cur)return;
   if(b.dataset.add){
@@ -699,15 +767,44 @@ function fit(){
 const ro=new ResizeObserver(()=>{PW=0;fit()});ro.observe(pad);
 
 /* ---------- drawing ---------- */
+/* Apple Pencil: each point of a pen stroke keeps a width factor q (from pressure and tilt).
+   Pen strokes change width along the line; marker, dashed and dotted use the stroke's average,
+   so their see-through ink and dash pattern stay even. Strokes without q (finger, older memos) draw as before. */
+const DEG=Math.PI/180;
+function penFactor(e){
+  let pr=e.pressure;if(!(pr>0))pr=.5;
+  let alt=e.altitudeAngle; // 90° = upright, smaller = leaning over
+  if(typeof alt!=='number'){const tx=Math.tan((e.tiltX||0)*DEG),ty=Math.tan((e.tiltY||0)*DEG),t=Math.hypot(tx,ty);alt=t?Math.atan(1/t):Math.PI/2}
+  // pressure: light touch ~0.4×, normal ~1×, hard ~1.5× the chosen width
+  let f=.3+1.2*Math.pow(Math.min(1,pr),.75);
+  // tilt: below about 50° the tip "lies over" and shades a wider line, up to ~3.5× when nearly flat
+  const lean=Math.max(0,Math.min(1,(50*DEG-alt)/(40*DEG)));
+  f*=1+2.5*lean*lean;
+  return Math.round(Math.max(.25,Math.min(4,f))*100)/100;
+}
+const avgQ=s=>s.q?.length?s.q.reduce((a,b)=>a+b,0)/s.q.length:1;
 function paint(c,s){
   const p=s.p;if(p.length<2)return;
+  const q=Array.isArray(s.q)&&s.q.length===p.length/2?s.q:null;
   c.save();
   c.strokeStyle=s.c;c.fillStyle=s.c;c.lineJoin='round';
-  c.lineWidth=s.k==='marker'?s.w*3.5:s.w;
+  const base=s.k==='marker'?s.w*3.5:s.w;
+  c.lineWidth=base*(q&&s.k!=='pen'?avgQ(s):1);
   c.lineCap=s.k==='marker'?'butt':'round';
   c.globalAlpha*=s.k==='marker'?.38:1;
   c.setLineDash(s.k==='dash'?[s.w*3,s.w*2.5]:s.k==='dot'?[.01,s.w*2.4]:[]);
-  if(p.length===2){c.beginPath();c.arc(p[0],p[1],c.lineWidth/2,0,7);c.fill();c.restore();return}
+  if(p.length===2){c.beginPath();c.arc(p[0],p[1],base*(q?q[0]:1)/2,0,7);c.fill();c.restore();return}
+  if(q&&s.k==='pen'){
+    // the same smooth curve as below, drawn piece by piece so each piece gets its own width
+    const n=p.length/2;let px=p[0],py=p[1];
+    for(let k=1;k<n;k++){
+      c.beginPath();c.moveTo(px,py);
+      if(k<n-1){const mx=(p[2*k]+p[2*k+2])/2,my=(p[2*k+1]+p[2*k+3])/2;c.quadraticCurveTo(p[2*k],p[2*k+1],mx,my);px=mx;py=my}
+      else c.lineTo(p[2*k],p[2*k+1]);
+      c.lineWidth=base*(q[k-1]+q[k])/2;c.stroke();
+    }
+    c.restore();return;
+  }
   c.beginPath();c.moveTo(p[0],p[1]);
   for(let i=2;i<p.length-2;i+=2)c.quadraticCurveTo(p[i],p[i+1],(p[i]+p[i+2])/2,(p[i+1]+p[i+3])/2);
   c.lineTo(p[p.length-2],p[p.length-1]);c.stroke();c.restore();
@@ -718,6 +815,7 @@ function paintLayer(l){
   for(const s of l.strokes)paint(x,s);
 }
 function drawSel(){
+  touch.style.opacity=act?.s?act.l.opacity:''; // a stroke being drawn shows at its layer's opacity
   tctx.setTransform(1,0,0,1,0,0);tctx.clearRect(0,0,touch.width,touch.height);tctx.setTransform(SC,0,0,SC,0,0);
   const a=activeLayer();
   if(tab!=='type'&&a?.type==='image'&&a.visible){
@@ -772,7 +870,9 @@ touch.addEventListener('pointerdown',e=>{
     const l=ensureInk();remember();chips.classList.add('fade');
     if(pref.kind==='erase'){act={erase:true,l,hit:eraseAt(l,x,y)};return}
     act={l,s:{k:pref.kind,c:pref.dc,w:pref.w,p:[x,y]}};
-    tctx.save();tctx.globalAlpha=l.opacity;paint(tctx,act.s);tctx.restore();
+    if(e.pointerType==='pen')act.s.q=[penFactor(e)]; // pressure + tilt, Pencil only
+    // live preview at full strength; the layer's opacity is applied to the whole preview canvas
+    touch.style.opacity=l.opacity;paint(tctx,act.s);
   }else if(imgMode){
     const a=sel;
     const corner=(x-a.x-a.w)**2+(y-a.y-a.h)**2<(30/K)**2;
@@ -783,7 +883,7 @@ touch.addEventListener('pointerdown',e=>{
 const avg=()=>{let s=0;for(const v of pts.values())s+=v.y;return s/pts.size};
 function place(a){keepOn(a);const el=els.get(a.id);Object.assign(el.style,{left:a.x+'px',top:a.y+'px',width:a.w+'px',height:a.h+'px'});drawSel()}
 touch.addEventListener('pointermove',e=>{
-  if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(!pts.has(e.pointerId))return;pts.get(e.pointerId).x=e.clientX;pts.get(e.pointerId).y=e.clientY; // keep .t (pen/touch)
   if(pinch){if(pts.size<2)return;const {o,a}=pinch,k=dist()/pinch.d0,cx=o.x+o.w/2,cy=o.y+o.h/2;
     a.w=Math.max(30,Math.min(W*3,o.w*k));a.h=a.w*o.h/o.w;a.x=cx-a.w/2;a.y=Math.max(0,cy-a.h/2);place(a);return}
   if(pan){const y=avg();pad.scrollTop+=pan.y-y;pan.y=y;return}
@@ -794,11 +894,13 @@ touch.addEventListener('pointermove',e=>{
     else{a.w=Math.max(30,o.w+x-act.x);a.h=a.w*o.h/o.w}
     place(a);return;
   }
-  const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+  let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e];
   for(const ev of evs){const [x,y]=pt(ev);
     if(act.erase){act.hit=eraseAt(act.l,x,y)||act.hit;continue}
-    const p=act.s.p,n=p.length;if((p[n-2]-x)**2+(p[n-1]-y)**2>2)p.push(x,y)}
-  if(!act.erase&&!raf)raf=requestAnimationFrame(()=>{raf=0;if(act?.s){drawSel();tctx.save();tctx.globalAlpha=act.l.opacity;paint(tctx,act.s);tctx.restore()}});
+    const p=act.s.p,n=p.length,q=act.s.q;
+    if(q){const f=penFactor(ev);act.qf=(act.qf??q[q.length-1])*.5+f*.5} // smooth the Pencil's readings
+    if((p[n-2]-x)**2+(p[n-1]-y)**2>2){p.push(x,y);if(q)q.push(Math.round(act.qf*100)/100)}}
+  if(!act.erase&&!raf)raf=requestAnimationFrame(()=>{raf=0;if(act?.s){drawSel();paint(tctx,act.s)}});
 });
 function end(e){
   if(!pts.has(e.pointerId))return; // an ignored palm lifting
@@ -906,7 +1008,9 @@ $('exp').addEventListener('click',async()=>{
   for(const l of cur.layers){
     if(!l.visible)continue;x.save();x.globalAlpha=l.opacity;
     if(l.type==='image'){const im=els.get(l.id);if(im.complete)x.drawImage(im,l.x,l.y,l.w,l.h)}
-    if(l.type==='ink')for(const s of l.strokes)paint(x,s);
+    // ink is drawn on its own canvas first, so overlapping pieces of a Pencil line don't darken at layer opacity < 100%
+    if(l.type==='ink'){const o=document.createElement('canvas');o.width=c.width;o.height=c.height;const ox=o.getContext('2d');ox.scale(sc,sc);
+      for(const s of l.strokes)paint(ox,s);x.drawImage(o,0,0,W,H);o.width=0}
     if(l.type==='text')textPaint(x);
     x.restore();
   }

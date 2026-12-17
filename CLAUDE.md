@@ -43,7 +43,7 @@ Republish `src/index.html` there too if it should stay in step.
 ```
 {id, title, html, plain, chars, paper:'plain'|'dots'|'grid', created, updated, active,
  layers:[{id, type:'text'|'ink'|'image', name, visible, opacity,
-          strokes?:[{k:'pen'|'marker'|'dash'|'dot', c, w, p:[x,y,…]}],
+          strokes?:[{k:'pen'|'marker'|'dash'|'dot', c, w, p:[x,y,…], q?:[width factor per point]}],
           src?, x?, y?, w?, h?}]}
 ```
 
@@ -81,6 +81,11 @@ Republish `src/index.html` there too if it should stay in step.
 **Input**
 - Android back: opening a memo pushes a history step; `popstate` closes the memo.
 - Apple Pencil: once a pen pointer is seen, fingers scroll instead of drawing, and touches while the pen is down are ignored (palm rejection).
+- Apple Pencil pressure + tilt: pen strokes from a pen pointer get `q:[factor per point]` (`penFactor`: pressure
+  ~0.4–1.5×, leaning below ~50° widens up to ~3.5×, smoothed). `pen` varies width along the line; marker/dash/dot use
+  the average. Strokes without `q` draw as before. Export draws each ink layer on its own canvas first.
+- Layer buttons under the ribbon: hold ~0.4 s to lift one, drag left/right to reorder (left = top). A quick swipe still
+  scrolls the bar. Undo-able.
 - One Undo/Redo across text and layers: `order` / `redoOrder` hold 'T' (a run of typing, browser undo) and 'L' (a layer snapshot in `hist`).
 
 **Memory**
