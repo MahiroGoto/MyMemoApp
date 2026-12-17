@@ -34,7 +34,8 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--deep);outline-offset:2px}
-.app{max-width:680px;margin:0 auto;height:100%;position:relative;background:var(--bg)}
+/* the app fills the window (phone, iPad, PC); a memo's page keeps its shared shape and is centred (fit) */
+.app{height:100%;position:relative;background:var(--bg)}
 .view{position:absolute;inset:0;display:flex;flex-direction:column}
 .view[hidden]{display:none}
 
@@ -48,8 +49,10 @@ header.top p{margin:6px 0 0;opacity:.75;font-size:14px}
 .brand h1{flex:none}
 header.top .brand p{margin:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .search{margin-top:14px;width:100%;height:44px;border-radius:22px;border:0;padding:0 18px;font:inherit;font-size:16px;background:var(--card);color:var(--ink);box-shadow:var(--sh)}
-#list{flex:1;overflow-y:auto;margin:0;padding:12px 12px 120px;list-style:none}
-#list li{margin-bottom:8px}
+/* memo cards: one column on a phone, then as many ~320 px columns as fit, at most 4 */
+#list{flex:1;overflow-y:auto;margin:0;padding:12px 12px 120px;list-style:none;display:grid;align-content:start;gap:8px;
+  grid-template-columns:repeat(auto-fill,minmax(max(300px,calc((100% - 24px)/4)),1fr))}
+#list li.empty{grid-column:1/-1}
 .row{width:100%;text-align:start;display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--card);border-radius:16px;padding:14px 16px;box-shadow:var(--sh);min-height:72px}
 .row:active{background:var(--green2)}
 .date{text-align:center;line-height:1.1;color:var(--deep)}
@@ -147,9 +150,11 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
    lined up with the page's own dots/grid, so the buttons float on one continuous sheet.
    --k = page scale (set in fit), --top = strip height. "local" makes it scroll with the page. */
 .padw.hc #pad{--top:46px}
-#pad.dots{background-image:radial-gradient(circle,#cfdcd2 calc(.9px*var(--k)),transparent calc(1.3px*var(--k)));background-size:calc(24px*var(--k)) calc(24px*var(--k));background-position:calc(-12px*var(--k)) calc(var(--top) - 12px*var(--k));background-attachment:local}
-#pad.grid{background-image:linear-gradient(#ebf1ec calc(.6px*var(--k)),transparent calc(.6px*var(--k))),linear-gradient(90deg,#ebf1ec calc(.6px*var(--k)),transparent calc(.6px*var(--k)));background-size:calc(24px*var(--k)) calc(24px*var(--k));background-position:0 var(--top);background-attachment:local}
+#pad.dots{background-image:radial-gradient(circle,#cfdcd2 calc(.9px*var(--k)),transparent calc(1.3px*var(--k)));background-size:calc(24px*var(--k)) calc(24px*var(--k));background-position:calc(var(--x0,0px) - 12px*var(--k)) calc(var(--top) - 12px*var(--k));background-attachment:local}
+#pad.grid{background-image:linear-gradient(#ebf1ec calc(.6px*var(--k)),transparent calc(.6px*var(--k))),linear-gradient(90deg,#ebf1ec calc(.6px*var(--k)),transparent calc(.6px*var(--k)));background-size:calc(24px*var(--k)) calc(24px*var(--k));background-position:var(--x0,0px) var(--top);background-attachment:local}
 #wrap{position:relative;overflow:hidden}
+/* wide window: the paper continues around the page; a faint edge shows where the shared page ends */
+#pad.wide #wrap{box-shadow:0 0 0 1px #00000012,0 2px 14px #0000000d}
 #sheet{position:absolute;left:0;top:0;width:400px;transform-origin:0 0;background-color:#fff;overflow:hidden}
 /* paper: kept faint so text and drawings stand out (same colours in paperPaint for PNG export) */
 #sheet.dots{background-image:radial-gradient(circle,#cfdcd2 .9px,transparent 1.3px);background-size:24px 24px;background-position:-12px -12px}
@@ -489,6 +494,7 @@ function summarize(){
   cur.chars=[...cur.plain.replace(/\s*\n\s*/g,'')].length;
 }
 const LW=400;// logical page width, same on every device
+const KMAX=matchMedia('(pointer:fine)').matches?1.25:1.7;   // largest page zoom (mouse / touch)
 const els=new Map();let W=LW,H=0,K=1,SC=DPR,PW=0,hist=[],fut=[];
 // one undo order across text and layers: 'T' = a run of typing, 'L' = one layer/drawing step
 let order=[],redoOrder=[];
@@ -540,7 +546,7 @@ function setTab(t){
 function modeClass(){
   const a=activeLayer();
   sheet.className=`${cur?.paper||'plain'} m-${tab}${tab==='lay'&&a?.type!=='image'?' noimg':''}`;
-  pad.className=cur?.paper||'plain'; // the strip above the page shows the same paper
+  pad.className=(cur?.paper||'plain')+(pad.classList.contains('wide')?' wide':''); // the strip above the page shows the same paper
 }
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{const t=b.dataset.t;if(t==='draw'&&activeLayer()?.type==='image'){tab='draw';ensureInk()}setTab(t);if(t==='type')ed.focus()}));
 
@@ -899,13 +905,16 @@ function sizeCanvas(c){c.width=Math.round(W*SC);c.height=Math.round(H*SC);c.styl
 function fit(){
   if(!cur||$('vMemo').hidden)return;
   const pw=pad.clientWidth;if(!pw)return;
-  const k=pw/LW,vh=pad.clientHeight/k;
+  // the page zooms to the window, but not past ~1.25× text with a mouse (PC) or 1.7× on touch screens (iPad);
+  // in a wider window it is centred and the paper fills the rest (x0 = its left edge)
+  const k=Math.min(pw/LW,KMAX),vh=pad.clientHeight/k,x0=Math.max(0,Math.floor((pw-LW*k)/2));
   const need=Math.max(vh,Math.ceil(contentBottom()+vh*.5));
   const h=pw===PW?(need>H?need+300:H):need;
   if(pw===PW&&h===H)return;
   PW=pw;K=k;H=h;SC=scaleFor();
   sheet.style.transform=`scale(${K})`;sheet.style.height=H+'px';pad.style.setProperty('--k',K);
-  $('wrap').style.height=H*K+'px';
+  $('wrap').style.height=H*K+'px';$('wrap').style.width=LW*K+'px';$('wrap').style.marginLeft=x0+'px';
+  pad.style.setProperty('--x0',x0+'px');pad.classList.toggle('wide',x0>0);
   sizeCanvas(touch);
   for(const l of cur.layers)if(l.type==='ink'){const c=els.get(l.id);if(c){sizeCanvas(c);paintLayer(l)}}
   drawSel();
