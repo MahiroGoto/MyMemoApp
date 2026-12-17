@@ -11,6 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyMemo">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="app-version" content="92e38205">
 <title>MyMemo</title>
 <meta name="claude:search" content="MyMemo, a soft green mobile memo app that keeps memos only on the phone. A list shows each memo's date, character count and title, with a round plus button. Inside a memo you type with per-character size and colour, draw with your finger in pen, marker, dashed or dotted lines, add photos you can drag and pinch to resize, stack everything in named layers, pick white, dot-grid or square-grid paper, export a PNG and back everything up to a file. Like a notes, sketchbook or layered drawing app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -175,6 +176,11 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 #rLay .acts{gap:6px;margin-bottom:8px}
 #rLay .btn{height:33px;padding:0 12px;border-radius:9px;font-size:13px;gap:6px}
 #rLay .btn svg{width:15px;height:15px}
+/* update bar */
+.updatebar{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 98px);z-index:30;min-height:48px;padding:12px 16px;border-radius:14px;background:var(--deep);color:var(--card);font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 6px 18px #1f332655}
+.updatebar svg{width:20px;height:20px;flex:none}
+.updatebar[hidden]{display:none}
+#appVer{font-size:12px;color:var(--mute);margin:-6px 0 14px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -249,6 +255,7 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
   <h2 id="bh">Backup &amp; restore</h2>
   <p><span id="bkCount">0 memos</span> on this device · <span id="bkWhen"></span></p>
   <p>Back up saves every memo, with its pictures and layers, as one file. Choose <b>Drive</b> in the share sheet to keep it in Google Drive. To restore or move memos to another device, pick that file; newer memos win and nothing is deleted.</p>
+  <p id="appVer"></p>
   <nav><button class="btn" id="bkNo">Close</button><label class="btn">Restore<input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain" hidden></label><button class="btn pri" id="bkGo">Back up</button></nav>
 </div></div>
 
@@ -259,6 +266,7 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
   <nav><button class="btn" id="xNo">Close</button><button class="btn pri" id="xSave">Save PNG</button></nav>
 </div></div>
 
+<button class="updatebar" id="updateBar" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 11-2.3-5.6"/><path d="M20 4v5h-5"/></svg>New version ready — tap to update</button>
 <div class="toast" id="toast" role="status"></div>
 </div>
 
@@ -863,7 +871,17 @@ async function boot(d){
 }
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 (async()=>{try{dl=await window.claude?.use?.('downloads')}catch(e){}})();
-if('serviceWorker' in navigator&&!window.claude&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+// home-screen app: offline support + "new version ready" bar (same idea as LifeApp)
+if('serviceWorker' in navigator&&!window.claude&&(location.protocol==='https:'||location.hostname==='localhost')){
+  const hadController=!!navigator.serviceWorker.controller; // an installed version is already running
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController)$('updateBar').hidden=false});
+  navigator.serviceWorker.register('sw.js').then(reg=>{
+    // look for updates whenever MyMemo comes back to the front (it may stay open for days)
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})});
+  }).catch(()=>{});
+  $('updateBar').addEventListener('click',()=>{flush();setTimeout(()=>location.reload(),150)});
+}
+{const v=document.querySelector('meta[name=app-version]')?.content;if(v)$('appVer').textContent='App version '+v}
 }
 </script>
 </body>
