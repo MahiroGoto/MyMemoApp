@@ -150,6 +150,31 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 .box p{margin:0 0 16px;color:var(--mute);font-size:15px}
 .box nav{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 #expImg{display:block;width:100%;max-height:52vh;object-fit:contain;background:#e9efe9;border-radius:10px;margin-bottom:12px;-webkit-touch-callout:default}
+/* compact ribbons (about 75%) */
+.ribbon{padding:7px 9px;gap:7px}
+.ribbon .grp{gap:3px}
+.ribbon .full{gap:6px}
+.ribbon .chip{min-width:29px;height:30px;border-radius:8px;padding:0 6px;font-size:12px}
+.ribbon .chip svg{width:20px;height:15px}
+.ribbon .sw{width:23px;height:23px;border-width:2px}
+.ribbon .sw[aria-pressed=true]{box-shadow:0 0 0 2.5px var(--deep)}
+.ribbon .sep{height:21px}
+.ribbon .lbl{font-size:12px}
+#rLay{padding:6px 9px 9px;max-height:36vh}
+#rLay .lr{padding:1px 3px;margin-bottom:3px;border-radius:9px}
+#rLay .lr .pick{height:33px;gap:8px}
+#rLay .lr .ico{width:26px;height:26px;border-radius:6px}
+#rLay .lr .ico svg{width:15px;height:15px}
+#rLay .lr .nm{font-size:13px}
+#rLay .lr .ib{width:30px;height:33px}
+#rLay .lr .ib svg{width:17px;height:17px}
+#rLay .ctl{font-size:12px;gap:5px 8px;margin:4px 0 8px}
+#rLay input[type=range]{height:24px}
+#rLay #lname{height:30px;font-size:16px;border-radius:8px}
+#rLay .hint{font-size:12px;margin-bottom:6px}
+#rLay .acts{gap:6px;margin-bottom:8px}
+#rLay .btn{height:33px;padding:0 12px;border-radius:9px;font-size:13px;gap:6px}
+#rLay .btn svg{width:15px;height:15px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -409,7 +434,7 @@ function fmt(fn){
   fixFonts();syncText();
   const s=getSelection();if(s.rangeCount)range=s.getRangeAt(0).cloneRange();
 }
-$('tSize').innerHTML=TSIZES.map(([l,v])=>`<button class="chip" data-v="${v}" aria-label="Text size ${l}" style="font-size:${9+v/2.6}px">${l}</button>`).join('');
+$('tSize').innerHTML=TSIZES.map(([l,v])=>`<button class="chip" data-v="${v}" aria-label="Text size ${l}" style="font-size:${7+v/3.4}px">${l}</button>`).join('');
 $('tCol').innerHTML=TCOLS.map(c=>`<button class="sw" data-c="${c}" style="background:${c}" aria-label="Text colour ${c}"></button>`).join('');
 // keep the text selection when a ribbon button is pressed
 $('rType').addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault()});
