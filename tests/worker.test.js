@@ -43,3 +43,25 @@ test('Google error status is passed through (revoked token)',async()=>{
   assert.equal(r.status,400);assert.equal(r.headers.get('access-control-allow-origin'),'https://mahirogoto.github.io')});
 test('other paths -> 404',async()=>{
   const w=await load();const r=await w.fetch(req('/memos',{body:{}}),env);assert.equal(r.status,404)});
+
+const APP_RETURN='https://mymemo-sync-helper.mahirogoto.workers.dev/app-return';
+const get=path=>new Request('https://helper.example'+path,{method:'GET'});
+test('/app-return hands the sign-in answer to the app link (and does not swap it itself)',async()=>{
+  const w=await load();stubGoogle();
+  const r=await w.fetch(get('/app-return?code=4%2Fab%26c&state=S1"x'),env);
+  assert.equal(r.status,200);assert.match(r.headers.get('content-type'),/text\/html/);
+  const html=await r.text();
+  assert.ok(html.includes('mymemo://signin?code=4%2Fab%26c&amp;state=S1%22x'));
+  assert.ok(html.includes('Back to MyMemo'));assert.ok(!html.includes('S1"x'));assert.equal(sent.length,0)});
+test('/app-return passes a cancelled sign-in on to the app',async()=>{
+  const w=await load();const html=await (await w.fetch(get('/app-return?error=access_denied&state=S2'),env)).text();
+  const link=html.match(/href="(mymemo:[^"]*)"/)[1].replace(/&amp;/g,'&');const p=new URL(link).searchParams;
+  assert.equal(p.get('error'),'access_denied');assert.equal(p.get('state'),'S2');assert.equal(p.get('code'),null)});
+test('/token accepts the app return address',async()=>{
+  const w=await load();stubGoogle();
+  const r=await w.fetch(req('/token',{origin:'https://localhost',body:{code:'c',code_verifier:'v',redirect_uri:APP_RETURN}}),env);
+  assert.equal(r.status,200);assert.equal(sent[0].body.get('redirect_uri'),APP_RETURN)});
+test('the Android and Windows apps may call the helper',async()=>{
+  const w=await load();
+  for(const o of ['https://localhost','http://tauri.localhost'])
+    assert.equal((await w.fetch(req('/refresh',{method:'OPTIONS',origin:o}),env)).headers.get('access-control-allow-origin'),o)});
