@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyMemo">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="5a60ad70">
+<meta name="app-version" content="5cbe4037">
 <title>MyMemo</title>
 <meta name="claude:search" content="MyMemo, a soft green mobile memo app that keeps memos only on the phone. A list shows each memo's date, character count and title, with a round plus button. Inside a memo you type with per-character size and colour, draw with your finger in pen, marker, dashed or dotted lines, add photos you can drag and pinch to resize, stack everything in named layers, pick white, dot-grid or square-grid paper, export a PNG and back everything up to a file. Like a notes, sketchbook or layered drawing app.">
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
@@ -500,7 +500,10 @@ const SyncEngine=(()=>{
       io.putMemo(remote);await io.stPut(recordFrom(r,remote.updated));io.onApplied({id:r.memoId,kind:'apply'});
     }
     async function conflict(r,local,remote){
-      const {keep,copy}=core.resolveConflict(local,remote,io.newId(),io.now());
+      // compare like with like: this device's copy gets the same tidying as the one from Drive,
+      // so a difference that is only tidying never makes a "(conflict copy)"
+      const tidied=io.clean(JSON.parse(JSON.stringify(local)))||local;
+      const {keep,copy}=core.sameContent(tidied,remote)?{keep:remote,copy:null}:core.resolveConflict(local,remote,io.newId(),io.now());
       io.putMemo(keep);
       // if this device's version stays, it is still "dirty" against the new remote revision and goes up on push
       await io.stPut(recordFrom(r,keep===remote?keep.updated:-1));
@@ -1506,8 +1509,8 @@ function cleanMemo(m){
 function updNote(){$('store').textContent=syncCfg().on?'Synced with Google Drive'+(syncCfg().email?' · '+syncCfg().email:''):'Stored only on this device · '+lastBackup().toLowerCase()}
 
 /* ---------- Google Drive sync (src/sync-core.js, sync-drive.js, sync-engine.js; design in docs/superpowers/specs) ---------- */
-const GOOGLE_CLIENT_ID='';   // OAuth client (public); empty = sync not set up yet, the switch stays hidden
-const SYNC_HELPER='';        // the sign-in helper (sync-helper/, Cloudflare Worker)
+const GOOGLE_CLIENT_ID='943157608750-fshfk5rd995ug57p6pia2355h873ef15.apps.googleusercontent.com';   // OAuth client (public); empty = sync not set up yet, the switch stays hidden
+const SYNC_HELPER='https://mymemo-sync-helper.mahirogoto.workers.dev';        // the sign-in helper (sync-helper/, Cloudflare Worker)
 const SYNC_OK=!!(GOOGLE_CLIENT_ID&&SYNC_HELPER&&typeof SyncEngine!=='undefined'&&!NATIVE&&!DESKTOP&&!window.claude);
 function syncCfg(){try{return JSON.parse(localStorage.getItem('greenmemo.sync'))||{}}catch(e){return {}}}
 function syncSave(o){try{localStorage.setItem('greenmemo.sync',JSON.stringify(o))}catch(e){}}

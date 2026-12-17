@@ -21,12 +21,12 @@ function fakeDrive(){
   return d;
 }
 // a pretend device: its own memos, sync records and settings
-function device(drive){
+function device(drive,clean=m=>m&&typeof m.id==='string'?m:null){
   const memos=new Map(),st=new Map(),applied=[];let settings={on:true,folderId:null,lastPoll:null},state=null,ids=0;
   const e=SyncEngine.create({drive,core:SyncCore,
     getMemo:id=>memos.get(id),allMemos:()=>[...memos.values()],
     putMemo:m=>{memos.set(m.id,structuredClone(m))},deleteMemo:id=>{memos.delete(id)},
-    clean:m=>m&&typeof m.id==='string'?m:null,
+    clean,
     stGet:async id=>structuredClone(st.get(id)),stPut:async r=>{st.set(r.id,structuredClone(r))},stDel:async id=>{st.delete(id)},stAll:async()=>[...st.values()].map(r=>structuredClone(r)),
     loadSettings:()=>({...settings}),saveSettings:o=>{settings={...o}},
     newId:()=>'copy'+(++ids)+Math.random().toString(36).slice(2,5),now:tick,
@@ -91,3 +91,14 @@ test('offline: state offline, then the edit goes up later',async()=>{
 test('a memo file deleted by hand in Drive is uploaded again',async()=>{
   const g=fakeDrive(),A=device(g);A.add('m1','x');await A.e.syncOnce();g.files.clear();
   A.edit('m1','y');await A.e.syncOnce();assert.equal(g.files.size,1);assert.equal([...g.files.values()][0].body.title,'y')});
+
+test('a memo that differs only by tidying is not a conflict',async()=>{
+  // like the page's cleanMemo: memos from Drive get a default value added
+  const tidy=m=>{if(!m||typeof m.id!=='string')return null;m.layers.forEach(l=>{if(l.top===undefined)l.top=0});return m};
+  const g=fakeDrive(),A=device(g,tidy),B=device(g,tidy);
+  A.memos.set('m1',{id:'m1',title:'',html:'hi',layers:[{id:'t'}],created:tick(),updated:tick()});
+  await A.e.syncOnce();await B.e.syncOnce();
+  // both devices stamp the memo without changing what it says
+  A.memos.get('m1').updated=tick();B.memos.get('m1').updated=tick();
+  await B.e.syncOnce();await A.e.syncOnce();await B.e.syncOnce();
+  assert.equal(A.memos.size,1);assert.equal(B.memos.size,1)});

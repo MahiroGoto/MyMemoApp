@@ -27,7 +27,10 @@ const SyncEngine=(()=>{
       io.putMemo(remote);await io.stPut(recordFrom(r,remote.updated));io.onApplied({id:r.memoId,kind:'apply'});
     }
     async function conflict(r,local,remote){
-      const {keep,copy}=core.resolveConflict(local,remote,io.newId(),io.now());
+      // compare like with like: this device's copy gets the same tidying as the one from Drive,
+      // so a difference that is only tidying never makes a "(conflict copy)"
+      const tidied=io.clean(JSON.parse(JSON.stringify(local)))||local;
+      const {keep,copy}=core.sameContent(tidied,remote)?{keep:remote,copy:null}:core.resolveConflict(local,remote,io.newId(),io.now());
       io.putMemo(keep);
       // if this device's version stays, it is still "dirty" against the new remote revision and goes up on push
       await io.stPut(recordFrom(r,keep===remote?keep.updated:-1));
