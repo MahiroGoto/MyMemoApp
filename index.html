@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyMemo">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="7b1da22f">
+<meta name="app-version" content="af178a1c">
 <title>MyMemo</title>
 <meta name="claude:search" content="MyMemo, a soft green mobile memo app that keeps memos only on the phone. A list shows each memo's date, character count and title, with a round plus button. Inside a memo you type with per-character size and colour, draw with your finger in pen, marker, dashed or dotted lines, add photos you can drag and pinch to resize, stack everything in named layers, pick white, dot-grid or square-grid paper, export a PNG and back everything up to a file. Like a notes, sketchbook or layered drawing app.">
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
@@ -243,6 +243,10 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 /* ＋ menu on the layer bar */
 .addmenu{position:absolute;z-index:8;min-width:190px;padding:6px;border-radius:14px;background:var(--card);box-shadow:0 8px 28px #0004,0 0 0 1px var(--line)}
 .addmenu[hidden]{display:none}
+#ctxMenu{position:fixed;z-index:40}
+.addmenu button.danger{color:#c2452d}
+.addmenu button.danger svg{color:#c2452d}
+.addmenu button:disabled{opacity:.45}
 .addmenu button{display:flex;align-items:center;gap:12px;width:100%;height:46px;padding:0 12px;border-radius:10px;font-size:15px;text-align:start}
 .addmenu button:active{background:var(--green2)}
 .addmenu svg{width:20px;height:20px;color:var(--deep);flex:none}
@@ -375,6 +379,7 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 
 <button class="updatebar" id="updateBar" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 11-2.3-5.6"/><path d="M20 4v5h-5"/></svg>New version ready — tap to update</button>
 <div class="toast" id="toast" role="status"></div>
+<div class="addmenu" id="ctxMenu" role="menu" hidden></div>
 </div>
 
 <script>
@@ -1093,6 +1098,7 @@ function chipMove(e){
   if(!lp||e.pointerId!==lp.pid)return;
   let dx=e.clientX-lp.x0;
   if(!lp.drag){if(Math.hypot(dx,e.clientY-lp.y0)>LP_SLOP){clearTimeout(lp.timer);lp=null}return}
+  if(Math.abs(dx)>LP_SLOP)lp.moved=true;
   // follow the finger; scroll the bar when near its ends
   const cr=chips.getBoundingClientRect();
   if(e.clientX<cr.left+30)chips.scrollLeft-=8;else if(e.clientX>cr.right-30)chips.scrollLeft+=8;
@@ -1110,9 +1116,10 @@ function chipMove(e){
 }
 function dropChip(cancel){
   if(!lp)return;clearTimeout(lp.timer);
-  const {drag,from,to,id}=lp;lp=null;chips.classList.remove('dragging');
+  const {drag,from,to,id,moved,b}=lp;lp=null;chips.classList.remove('dragging');
   if(!drag)return;
   chipJustDragged=Date.now();
+  if(!cancel&&!moved){renderChips();const nb=[...chips.querySelectorAll('.lc')].find(x=>x.dataset.id===id)||b;layerMenu(id,nb);return} // held without moving: Delete
   if(!cancel&&from!==to&&cur){
     // the bar is top-first; cur.layers is bottom-first
     remember();
@@ -1183,6 +1190,70 @@ $('actCtl').addEventListener('input',e=>{
 $('actCtl').addEventListener('change',e=>{if(e.target.id==='lname'){const a=activeLayer();if(a&&!e.target.value.trim())e.target.value=a.name;renderPanel()}else fit()});
 $('actCtl').addEventListener('keydown',e=>{if(e.target.id==='lname'&&e.key==='Enter')e.target.blur()});
 $('lays').addEventListener('dblclick',e=>{if(e.target.closest('.pick')){const n=$('lname');n?.focus();n?.select()}});
+/* ---- hold menus: a small menu at the finger (hold ~0.5 s) or the mouse (right-click) ----
+   items: [{label, icon, run, danger, off}] */
+const ctx=$('ctxMenu');
+function showMenu(x,y,items){
+  ctx.innerHTML=items.map((it,i)=>`<button role="menuitem" data-i="${i}"${it.danger?' class="danger"':''}${it.off?' disabled':''}>${it.icon||''}<span>${esc(it.label)}</span></button>`).join('');
+  ctx.hidden=false;ctx._items=items;
+  const w=ctx.offsetWidth,h=ctx.offsetHeight;
+  ctx.style.left=Math.max(8,Math.min(innerWidth-w-8,x-w/2))+'px';
+  ctx.style.top=(y+h+20>innerHeight?Math.max(8,y-h-14):y+14)+'px';
+  navigator.vibrate?.(12);
+}
+const hideMenu=()=>{ctx.hidden=true};
+document.addEventListener('pointerdown',e=>{if(!ctx.hidden&&!e.target.closest('#ctxMenu'))hideMenu()},true);
+ctx.addEventListener('pointerdown',e=>e.preventDefault());
+ctx.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;const it=ctx._items[+b.dataset.i];hideMenu();it.run()});
+const IC_PASTE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M8 4H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-2"/></svg>';
+const IC_PIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>';
+const IC_DEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+// the paper: paste a picture from the clipboard (or pick one) where the finger held
+let pasteAt=null;
+function paperMenu(cx,cy){
+  const r=sheet.getBoundingClientRect(),at=[(cx-r.left)/K,(cy-r.top)/K];
+  showMenu(cx,cy,[
+    {label:'Paste picture',icon:IC_PASTE,run:()=>pastePicture(at)},
+    {label:'Choose a picture…',icon:IC_PIC,run:()=>{pasteAt={at,t:Date.now()};$('file').click()}},
+  ]);
+}
+async function pastePicture(at){
+  if(!navigator.clipboard?.read){toast('Paste is not available here · use “Choose a picture…”');return}
+  try{
+    for(const item of await navigator.clipboard.read()){
+      const t=item.types.find(t=>t.startsWith('image/'));
+      if(t){const b=await item.getType(t);return addImage(new File([b],'pasted',{type:t}),at)}
+    }
+    toast('No picture on the clipboard · copy one first');
+  }catch(e){toast('MyMemo was not allowed to read the clipboard')}
+}
+// a layer button: delete the layer
+function layerMenu(id,btn){
+  const l=cur?.layers.find(x=>x.id===id);if(!l)return;const r=btn.getBoundingClientRect();
+  showMenu(r.left+r.width/2,r.bottom-8,[id==='t'
+    ?{label:'The first text layer stays',icon:IC_DEL,off:true,run:()=>{}}
+    :{label:`Delete “${l.name}”`,icon:IC_DEL,danger:true,run:()=>deleteLayer(id)}]);
+}
+function deleteLayer(id){
+  const i=idx(id),l=cur.layers[i];if(!l||id==='t')return;
+  remember();cur.layers.splice(i,1);
+  if(cur.active===id)cur.active=cur.layers[Math.max(0,i-1)].id;
+  if(ed===els.get(id))setEd('t');
+  renderLayers();summarize();persist(cur);fit();undoState();
+  toast(`“${l.name}” deleted · undo to bring it back`);
+}
+chips.addEventListener('contextmenu',e=>{const b=e.target.closest('.lc');if(b&&!b.dataset.add&&cur){e.preventDefault();layerMenu(b.dataset.id,b)}});
+// right-click on the paper (not inside text being typed, which keeps the browser's own menu)
+pad.addEventListener('contextmenu',e=>{if(!cur||e.target.closest('.ed.act')&&tab==='type')return;e.preventDefault();paperMenu(e.clientX,e.clientY)});
+// touch-hold on the paper in Type mode, outside the text (the text keeps the system's own Paste)
+let th=null;
+pad.addEventListener('pointerdown',e=>{
+  if(!cur||e.pointerType!=='touch'||tab!=='type'||e.target.closest('.ed'))return;
+  th={id:e.pointerId,x:e.clientX,y:e.clientY,t:setTimeout(()=>{if(th){paperMenu(th.x,th.y);th=null}},550)};
+});
+pad.addEventListener('pointermove',e=>{if(th&&e.pointerId===th.id&&Math.hypot(e.clientX-th.x,e.clientY-th.y)>8){clearTimeout(th.t);th=null}});
+['pointerup','pointercancel'].forEach(k=>pad.addEventListener(k,e=>{if(th&&e.pointerId===th.id){clearTimeout(th.t);th=null}}));
+
 /* ---- ＋ menu: new ink layer, new text layer, or a picture ---- */
 const addMenu=$('addMenu');
 function openAddMenu(btn){
@@ -1228,7 +1299,7 @@ function addTextLayer(){
 }
 $('addText').addEventListener('click',addTextLayer);
 $('addInk').addEventListener('click',()=>addInkLayer(false));
-$('file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)addImage(f)});
+$('file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';const p=pasteAt&&Date.now()-pasteAt.t<12e4?pasteAt.at:null;pasteAt=null;if(f)addImage(f,p)});
 $('paper').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b){setPaper(b.dataset.p);renderPanel()}});
 function setPaper(p,quiet){cur.paper=p;modeClass();if(!quiet)persist(cur)}
 
@@ -1236,7 +1307,7 @@ function hasAlpha(c){
   try{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i]<250)return true;return false}
   catch(e){return true}
 }
-async function addImage(file){
+async function addImage(file,at){
   if(!cur)return;
   try{
     const url=URL.createObjectURL(file);
@@ -1249,8 +1320,11 @@ async function addImage(file){
     remember();
     const w=Math.min(W*.86,c.width/DPR),h=w*c.height/c.width;
     const l={id:uid('l'),type:'image',name:nextName('image'),visible:true,opacity:1,src,x:(W-w)/2,y:Math.max(Math.max(0,pad.scrollTop-46)/K+20,Math.min(ed.offsetHeight-20,(pad.scrollTop+pad.clientHeight*.4)/K)),w,h};
+    if(at){l.x=at[0]-w/2;l.y=Math.max(0,at[1]-h/2)} // pasted where the finger held the paper
     addLayer(l,cur.layers.at(-1).id);
+    const top0=sheet.getBoundingClientRect().top;
     renderLayers();persist(cur,true);fit();setTab('lay');
+    if(at)pad.scrollTop+=sheet.getBoundingClientRect().top-top0; // the Layers panel opened above: keep the page where it was
     toast('Picture added · drag to place it, then Draw on top');
   }catch(e){toast('That picture could not be opened')}
 }
@@ -1399,7 +1473,7 @@ function drawSel(){
     tctx.setLineDash([]);tctx.fillStyle='#fff';tctx.beginPath();tctx.arc(a.x+a.w,a.y+a.h,11,0,7);tctx.fill();tctx.stroke();tctx.restore();
   }
 }
-const pts=new Map();let act=null,pan=null,pinch=null,raf=0;
+const pts=new Map();let act=null,pan=null,pinch=null,raf=0,hold=null;
 const dist=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)||1};
 function pt(e){const r=touch.getBoundingClientRect();return[Math.round((e.clientX-r.left)/K*10)/10,Math.round((e.clientY-r.top)/K*10)/10]}
 function eraseAt(l,x,y){
@@ -1433,6 +1507,11 @@ touch.addEventListener('pointerdown',e=>{
   }else if(penDown())return; // the palm while the pen is drawing
   touch.setPointerCapture(e.pointerId);
   pts.set(e.pointerId,{x:e.clientX,y:e.clientY,t:e.pointerType});
+  clearTimeout(hold?.t);hold=null;
+  if(e.pointerType==='touch'&&pts.size===1){const h=hold={id:e.pointerId,x:e.clientX,y:e.clientY,t:setTimeout(()=>{
+    if(hold!==h||act?.move||act?.resize)return;hold=null;
+    if(act)cancelStroke();pan=null;pts.delete(h.id);paperMenu(h.x,h.y);
+  },550)}}
   const sel=activeLayer();
   if(pts.size===2&&tab!=='type'&&sel?.type==='image'&&sel.visible){ // two fingers on a picture: pinch to resize
     if(!act?.move&&!act?.resize)remember();
@@ -1464,6 +1543,7 @@ const avgX=()=>{let s=0;for(const v of pts.values())s+=v.x;return s/pts.size};
 function place(a){keepOn(a);const el=els.get(a.id);Object.assign(el.style,{left:a.x+'px',top:a.y+'px',width:a.w+'px',height:a.h+'px'});drawSel()}
 touch.addEventListener('pointermove',e=>{
   if(!pts.has(e.pointerId))return;pts.get(e.pointerId).x=e.clientX;pts.get(e.pointerId).y=e.clientY; // keep .t (pen/touch)
+  if(hold&&(pts.size>1||Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>8)){clearTimeout(hold.t);hold=null}
   if(pinch){if(pts.size<2)return;const {o,a}=pinch,k=dist()/pinch.d0,cx=o.x+o.w/2,cy=o.y+o.h/2;
     a.w=Math.max(30,Math.min(W*3,o.w*k));a.h=a.w*o.h/o.w;a.x=cx-a.w/2;a.y=Math.max(0,cy-a.h/2);place(a);return}
   if(pan){const x=avgX(),y=avg();
@@ -1485,6 +1565,7 @@ touch.addEventListener('pointermove',e=>{
   if(!act.erase&&!raf)raf=requestAnimationFrame(()=>{raf=0;if(act?.s){drawSel();paint(tctx,act.s)}});
 });
 function end(e){
+  if(hold?.id===e.pointerId){clearTimeout(hold.t);hold=null}
   if(!pts.has(e.pointerId))return; // an ignored palm lifting
   pts.delete(e.pointerId);
   if(pinch){if(pts.size<2){pinch=null;persist(cur);fit();renderPanel()}return}
