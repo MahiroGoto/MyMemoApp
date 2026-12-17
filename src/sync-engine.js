@@ -1,6 +1,6 @@
 /* MyMemo sync: the sync loop (pull from Drive, push to Drive), with the page's storage passed in.
    Tested with a fake Drive and two pretend devices in tests/sync-engine.test.js.
-   SyncEngine.create(io) -> {syncOnce, start, stop, touch, removed, now}
+   SyncEngine.create(io) -> {syncOnce, start, stop, touch, removed, shared, now}
    io: drive, core (SyncCore), getMemo, allMemos, putMemo (store locally, no new stamp), deleteMemo (local only), clean,
        stGet, stPut, stDel, stAll, loadSettings, saveSettings, newId, now, onState(state), onApplied({id, kind}),
        isActive() (page visible + online; optional) */
@@ -120,6 +120,11 @@ const SyncEngine=(()=>{
       async removed(id){                                 // a memo was deleted here
         const st=await io.stGet(id);
         if(st&&!st.tomb){st.pendingDelete=io.now();await io.stPut(st);if(running)schedule(PUSH_DELAY)}
+      },
+      async shared(id){                                  // a memo's sync switch was turned on here
+        const st=await io.stGet(id);
+        if(st?.pendingDelete){delete st.pendingDelete;await io.stPut(st)}   // its delete had not gone up yet: cancel it
+        if(running)schedule(PUSH_DELAY);
       },
     };
   }
