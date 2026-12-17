@@ -61,3 +61,15 @@ test('ensureFolder finds the app folder, else creates it',async()=>{
     const m=JSON.parse(c.init.body);assert.equal(m.name,'MyMemo sync');assert.equal(m.appProperties.mymemo,'folder');return J({id:'NEWF'})}]]);
   const {d}=fresh(valid);assert.equal(await d.ensureFolder(),'NEWF');
   stub([[/GET .*drive\/v3\/files\?/,()=>J({files:[{id:'OLDF'}]})]]);assert.equal(await d.ensureFolder(),'OLDF')});
+
+test('sign-in finishes from the app storage (survives a different browser view)',async()=>{
+  const {d,store}=fresh(null);store.setItem('mymemo.oauth',JSON.stringify({verifier:'V1',state:'S1'}));
+  let replaced=null;globalThis.location={search:'?state=S1&code=C1',pathname:'/MyMemoApp/'};globalThis.history={state:null,replaceState:(a,b,u)=>{replaced=u}};
+  stub([[/POST https:\/\/helper\.test\/token/,c=>{const b=JSON.parse(c.init.body);assert.equal(b.code_verifier,'V1');assert.equal(b.code,'C1');return J({access_token:'at',refresh_token:'rt',expires_in:3599})}],
+        [/GET .*\/about\?/,()=>J({user:{emailAddress:'me@example.com'}})]]);
+  assert.deepEqual(await d.finishSignIn(),{email:'me@example.com'});
+  assert.equal(replaced,'/MyMemoApp/');assert.equal(store.getItem('mymemo.oauth'),null);assert.equal(d.signedIn(),true)});
+test('a sign-in answer with the wrong state is refused',async()=>{
+  const {d,store}=fresh(null);store.setItem('mymemo.oauth',JSON.stringify({verifier:'V1',state:'S1'}));
+  globalThis.location={search:'?state=EVIL&code=C1',pathname:'/'};globalThis.history={state:null,replaceState(){}};stub([]);
+  await assert.rejects(d.finishSignIn(),e=>e.kind==='denied');assert.equal(calls.length,0)});

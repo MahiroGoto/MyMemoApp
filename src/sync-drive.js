@@ -44,15 +44,15 @@ const SyncDrive=(()=>{
     async function signIn(){
       const verifier=rand(48),state=rand(16);
       const challenge=b64url(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
-      sessionStorage.setItem(FLOW,JSON.stringify({verifier,state}));
+      store.setItem(FLOW,JSON.stringify({verifier,state}));
       location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+q({client_id:clientId,redirect_uri:redirectUri,response_type:'code',
         scope:SCOPE,access_type:'offline',prompt:'consent',include_granted_scopes:'true',code_challenge:challenge,code_challenge_method:'S256',state}));
     }
     // on page load: finish a sign-in that came back from Google. Returns {email}, or null when this load is not a sign-in.
     async function finishSignIn(){
       const p=new URLSearchParams(location.search);if(!p.has('code')&&!p.has('error'))return null;
-      let flow=null;try{flow=JSON.parse(sessionStorage.getItem(FLOW))}catch(e){}
-      sessionStorage.removeItem(FLOW);history.replaceState(history.state,'',location.pathname);
+      let flow=null;try{flow=JSON.parse(store.getItem(FLOW))}catch(e){}
+      store.removeItem(FLOW);history.replaceState(history.state,'',location.pathname);
       if(p.has('error')||!flow||p.get('state')!==flow.state)throw new SyncError('denied');
       keep(await helperCall('/token',{code:p.get('code'),code_verifier:flow.verifier,redirect_uri:redirectUri}));
       return {email:(await api('GET',API+'/about?fields=user(emailAddress)'))?.user?.emailAddress||''};

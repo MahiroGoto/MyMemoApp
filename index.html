@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyMemo">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="77fd0f7c">
+<meta name="app-version" content="429fc7ab">
 <title>MyMemo</title>
 <meta name="claude:search" content="MyMemo, a soft green mobile memo app that keeps memos only on the phone. A list shows each memo's date, character count and title, with a round plus button. Inside a memo you type with per-character size and colour, draw with your finger in pen, marker, dashed or dotted lines, add photos you can drag and pinch to resize, stack everything in named layers, pick white, dot-grid or square-grid paper, export a PNG and back everything up to a file. Like a notes, sketchbook or layered drawing app.">
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
@@ -418,15 +418,15 @@ const SyncDrive=(()=>{
     async function signIn(){
       const verifier=rand(48),state=rand(16);
       const challenge=b64url(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
-      sessionStorage.setItem(FLOW,JSON.stringify({verifier,state}));
+      store.setItem(FLOW,JSON.stringify({verifier,state}));
       location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+q({client_id:clientId,redirect_uri:redirectUri,response_type:'code',
         scope:SCOPE,access_type:'offline',prompt:'consent',include_granted_scopes:'true',code_challenge:challenge,code_challenge_method:'S256',state}));
     }
     // on page load: finish a sign-in that came back from Google. Returns {email}, or null when this load is not a sign-in.
     async function finishSignIn(){
       const p=new URLSearchParams(location.search);if(!p.has('code')&&!p.has('error'))return null;
-      let flow=null;try{flow=JSON.parse(sessionStorage.getItem(FLOW))}catch(e){}
-      sessionStorage.removeItem(FLOW);history.replaceState(history.state,'',location.pathname);
+      let flow=null;try{flow=JSON.parse(store.getItem(FLOW))}catch(e){}
+      store.removeItem(FLOW);history.replaceState(history.state,'',location.pathname);
       if(p.has('error')||!flow||p.get('state')!==flow.state)throw new SyncError('denied');
       keep(await helperCall('/token',{code:p.get('code'),code_verifier:flow.verifier,redirect_uri:redirectUri}));
       return {email:(await api('GET',API+'/about?fields=user(emailAddress)'))?.user?.emailAddress||''};
