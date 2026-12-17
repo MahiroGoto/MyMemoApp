@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyMemo">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="af178a1c">
+<meta name="app-version" content="f30ba4e8">
 <title>MyMemo</title>
 <meta name="claude:search" content="MyMemo, a soft green mobile memo app that keeps memos only on the phone. A list shows each memo's date, character count and title, with a round plus button. Inside a memo you type with per-character size and colour, draw with your finger in pen, marker, dashed or dotted lines, add photos you can drag and pinch to resize, stack everything in named layers, pick white, dot-grid or square-grid paper, export a PNG and back everything up to a file. Like a notes, sketchbook or layered drawing app.">
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
@@ -935,11 +935,50 @@ function fixFonts(){
   });
 }
 let nextSize=17;
-function fmt(fn){
+/* Text style buttons. Two cases:
+   - words selected: style them, then select them again (Android drops the selection just after the tap,
+     so a second button would have nothing to act on and the buttons showed the wrong state)
+   - just a caret: put an empty styled span (holding an invisible zero-width space) at the caret and the
+     caret inside it, so what is typed next has the style (Android forgot the browser's own pending style) */
+const ZW='\u200B';
+function fmt(fn,caret){
   if(!cur)return;restore();
+  const s=getSelection();
+  if(caret&&s.rangeCount&&s.getRangeAt(0).collapsed&&ed.contains(s.anchorNode)){styleCaret(...caret);return}
+  const pos=s.rangeCount&&!s.getRangeAt(0).collapsed?selOffsets(ed,s.getRangeAt(0)):null; // as character positions: the tidy-up below moves nodes
   try{fn()}catch(e){}
   fixFonts();syncText();noteText();
-  const s=getSelection();if(s.rangeCount)range=s.getRangeAt(0).cloneRange();
+  if(!pos){if(s.rangeCount)range=s.getRangeAt(0).cloneRange();return}
+  const el=ed,again=()=>{const r=offsetsRange(el,pos);if(!r)return;s.removeAllRanges();s.addRange(r);range=r.cloneRange()};
+  again();
+  [150,400].forEach(t=>setTimeout(()=>{ // select the styled words again if the tap cleared them (Android)
+    if(ed!==el||(s.rangeCount&&!s.getRangeAt(0).collapsed))return;again();
+  },t));
+}
+function selOffsets(root,r){const pre=document.createRange();pre.selectNodeContents(root);pre.setEnd(r.startContainer,r.startOffset);
+  const a=pre.toString().length;return [a,a+r.toString().length]}
+function offsetsRange(root,[a,b]){
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n,i=0,r=document.createRange(),st=false;
+  while((n=w.nextNode())){const L=n.data.length;
+    if(!st&&a<=i+L&&!(a===i+L&&L>0&&b>a)){r.setStart(n,a-i);st=true}
+    if(st&&b<=i+L){r.setEnd(n,b-i);return r}
+    i+=L}
+  return null}
+function styleCaret(prop,val){
+  const s=getSelection(),r=s.getRangeAt(0);let n=s.anchorNode;
+  let sp=n?.nodeType===3&&n.data===ZW&&n.parentElement?.tagName==='SPAN'?n.parentElement:null; // B then XL: style the same span
+  if(!sp){sp=document.createElement('span');sp.textContent=ZW;r.insertNode(sp)}
+  if(prop==='fontWeight'||prop==='fontStyle'){const cs=getComputedStyle(sp);
+    val=prop==='fontWeight'?(+cs.fontWeight>=600?'normal':'bold'):(cs.fontStyle==='italic'?'normal':'italic')}
+  sp.style[prop]=val;
+  const nr=document.createRange();nr.setStart(sp.firstChild,1);nr.collapse(true);s.removeAllRanges();s.addRange(nr);range=nr.cloneRange();
+  markFrom(sp);
+}
+// once real letters are typed next to it, the zero-width space goes (not while the keyboard is composing a word)
+function dropZW(){
+  const s=getSelection();if(!s.rangeCount)return;const n=s.anchorNode;
+  if(n?.nodeType!==3||n.data.length<2||!n.data.includes(ZW))return;
+  const o=n.data.slice(0,s.anchorOffset).split(ZW).join('').length;n.data=n.data.split(ZW).join('');s.collapse(n,o);
 }
 $('tSize').innerHTML=TSIZES.map(([l,v])=>`<button class="chip" data-v="${v}" aria-label="Text size ${l}" style="font-size:${7+v/3.4}px">${l}</button>`).join('');
 $('tCol').innerHTML=TCOLS.map(c=>`<button class="sw" data-c="${c}" style="background:${c}" aria-label="Text colour ${c}"></button>`).join('');
@@ -947,34 +986,37 @@ $('tCol').innerHTML=TCOLS.map(c=>`<button class="sw" data-c="${c}" style="backgr
 $('rType').addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault()});
 $('rType').addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault()});
 $('tSize').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;nextSize=+b.dataset.v;
-  fmt(()=>{document.execCommand('styleWithCSS',false,false);document.execCommand('fontSize',false,'7')});
+  fmt(()=>{document.execCommand('styleWithCSS',false,false);document.execCommand('fontSize',false,'7')},['fontSize',nextSize+'px']);
   markSize(nextSize)});
 $('tCol').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;
-  fmt(()=>{document.execCommand('styleWithCSS',false,true);document.execCommand('foreColor',false,b.dataset.c)});
+  fmt(()=>{document.execCommand('styleWithCSS',false,true);document.execCommand('foreColor',false,b.dataset.c)},['color',b.dataset.c]);
   markCol(b.dataset.c)});
-$('bold').addEventListener('click',()=>fmt(()=>{document.execCommand('styleWithCSS',false,true);document.execCommand('bold')}));
-$('ital').addEventListener('click',()=>fmt(()=>{document.execCommand('styleWithCSS',false,true);document.execCommand('italic')}));
+$('bold').addEventListener('click',()=>fmt(()=>{document.execCommand('styleWithCSS',false,true);document.execCommand('bold')},['fontWeight']));
+$('ital').addEventListener('click',()=>fmt(()=>{document.execCommand('styleWithCSS',false,true);document.execCommand('italic')},['fontStyle']));
 const hex=c=>{const m=String(c).match(/\d+/g);return m?'#'+m.slice(0,3).map(x=>(+x).toString(16).padStart(2,'0')).join(''):c};
 function markSize(px){document.querySelectorAll('#tSize .chip').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===px))}
 function markCol(c){document.querySelectorAll('#tCol .sw').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===c))}
 document.addEventListener('selectionchange',()=>{
   if(tab!=='type'||!cur)return;const s=getSelection();if(!s.rangeCount||!ed.contains(s.anchorNode))return;
-  const n=s.anchorNode.nodeType===3?s.anchorNode.parentElement:s.anchorNode;const cs=getComputedStyle(n);
+  markFrom(s.anchorNode.nodeType===3?s.anchorNode.parentElement:s.anchorNode);
+});
+function markFrom(n){const cs=getComputedStyle(n);
   markSize(Math.round(parseFloat(cs.fontSize)));markCol(hex(cs.color));
   $('bold').setAttribute('aria-pressed',+cs.fontWeight>=600);$('ital').setAttribute('aria-pressed',cs.fontStyle==='italic');
-});
+}
 function syncText(){
   if(!cur)return;
   let changed=false;
   for(const l of textLayers()){
-    const el=els.get(l.id);if(!el)continue;const h=el.innerHTML;
+    const el=els.get(l.id);if(!el)continue;const h=el.innerHTML.split(ZW).join('');
     if(l.id==='t'){if(h!==cur.html){cur.html=h;changed=true}}else if(h!==l.html){l.html=h;changed=true}
   }
   if(changed){summarize();persist(cur)} // only a real change updates the memo's date
   fit();
 }
 let fadeT;
-sheet.addEventListener('input',e=>{if(!e.target.closest?.('.ed'))return;fixFonts();syncText();noteText();
+sheet.addEventListener('compositionend',e=>{if(e.target.closest?.('.ed'))setTimeout(dropZW)});
+sheet.addEventListener('input',e=>{if(!e.target.closest?.('.ed'))return;if(!e.isComposing)dropZW();fixFonts();syncText();noteText();
   chips.classList.add('fade');clearTimeout(fadeT);fadeT=setTimeout(()=>chips.classList.remove('fade'),1500)});
 sheet.addEventListener('paste',e=>{if(!e.target.closest?.('.ed'))return;
   const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));
