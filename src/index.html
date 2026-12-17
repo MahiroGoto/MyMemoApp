@@ -1248,10 +1248,18 @@ function updNote(){$('store').textContent=syncCfg().on?'Synced with Google Drive
 /* ---------- Google Drive sync (src/sync-core.js, sync-drive.js, sync-engine.js; design in docs/superpowers/specs) ---------- */
 const GOOGLE_CLIENT_ID='943157608750-fshfk5rd995ug57p6pia2355h873ef15.apps.googleusercontent.com';   // OAuth client (public); empty = sync not set up yet, the switch stays hidden
 const SYNC_HELPER='https://mymemo-sync-helper.mahirogoto.workers.dev';        // the sign-in helper (sync-helper/, Cloudflare Worker)
-const SYNC_OK=!!(GOOGLE_CLIENT_ID&&SYNC_HELPER&&typeof SyncEngine!=='undefined'&&!NATIVE&&!DESKTOP&&!window.claude);
+const SYNC_OK=!!(GOOGLE_CLIENT_ID&&SYNC_HELPER&&typeof SyncEngine!=='undefined'&&!window.claude);
+// Android / Windows app: Google sign-in opens the system browser and comes back as a mymemo://signin link
+// through the helper's /app-return page (design: docs/superpowers/specs/2026-12-17-app-sync-design.md)
+const APP=NATIVE||DESKTOP;
+async function openBrowser(url){
+  if(NATIVE)return window.Capacitor.Plugins.Browser.open({url});
+  return window.__TAURI__.core.invoke('plugin:opener|open_url',{url});
+}
 function syncCfg(){try{return JSON.parse(localStorage.getItem('greenmemo.sync'))||{}}catch(e){return {}}}
 function syncSave(o){try{localStorage.setItem('greenmemo.sync',JSON.stringify(o))}catch(e){}}
-const drive=SYNC_OK?SyncDrive.create({clientId:GOOGLE_CLIENT_ID,helper:SYNC_HELPER,redirectUri:location.origin+location.pathname,store:localStorage}):null;
+const drive=SYNC_OK?SyncDrive.create({clientId:GOOGLE_CLIENT_ID,helper:SYNC_HELPER,store:localStorage,
+  redirectUri:APP?SYNC_HELPER+'/app-return':location.origin+location.pathname,openUrl:APP?openBrowser:null}):null;
 let syncState='off',syncAt=0,listTimer=null;
 const SYNC_WORDS={ok:'Synced',busy:'Syncing…',offline:'Offline · changes wait on this device',auth:'Sign in again to keep syncing'};
 function showSync(){
@@ -1308,6 +1316,25 @@ $('msync').addEventListener('click',()=>{
   if(cur.sync){sync?.shared(cur.id);toast('This memo now syncs to your other devices')}
   else{sync?.removed(cur.id);toast('Removed from Drive and your other devices · kept here')}
 });
+// the app was opened by a mymemo://signin link (the answer from Google, through the helper)
+async function appLink(url){
+  if(!SYNC_OK||!/^mymemo:\/\/signin/i.test(url||''))return;
+  if(NATIVE)window.Capacitor.Plugins.Browser.close?.().catch(()=>{});
+  try{
+    const r=await drive.finishSignIn(url);
+    if(r){syncSave({...syncCfg(),on:true,email:r.email});toast('Sync with Google Drive is on');if(!sync)startSync()}
+  }catch(e){toast(e?.kind==='denied'?'Google sign-in was cancelled':'Could not sign in to Google · try again later')}
+  showSync();
+}
+if(SYNC_OK&&NATIVE){
+  const A=window.Capacitor.Plugins.App;
+  A?.addListener('appUrlOpen',e=>appLink(e.url));
+  A?.getLaunchUrl?.().then(r=>r?.url&&appLink(r.url)).catch(()=>{});
+}
+if(SYNC_OK&&DESKTOP){
+  window.__TAURI__.event.listen('deep-link://new-url',e=>{for(const u of [].concat(e.payload||[]))appLink(u)});
+  window.__TAURI__.core.invoke('plugin:deep-link|get_current').then(us=>{for(const u of us||[])appLink(u)}).catch(()=>{});
+}
 async function syncBoot(){
   if(!SYNC_OK)return;
   try{
@@ -1318,7 +1345,9 @@ async function syncBoot(){
   showSync();
 }
 $('syncOn').addEventListener('change',async e=>{
-  if(e.target.checked){if(cur){syncText();flushSave(cur)}for(const id in timers)save(memos[id],true);drive.signIn();return}
+  if(e.target.checked){if(cur){syncText();flushSave(cur)}for(const id in timers)save(memos[id],true);
+    if(APP){e.target.checked=false;toast('Sign in to Google in your browser, then come back to MyMemo')}
+    drive.signIn().catch(()=>toast('Could not open the browser'));return}
   sync?.stop();sync=null;syncState='off';
   syncSave({on:false});await drive.signOut();await tx('readwrite',s=>s.clear(),'sync').catch(()=>{});
   toast('Sync is off · memos stay on this device and in Drive');showSync();

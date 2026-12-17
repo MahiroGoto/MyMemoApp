@@ -86,3 +86,23 @@ test('the revision is our own tag, not Drive\'s number (Drive raises that by its
   assert.ok(tag&&tag.length>=8);assert.equal(up.version,tag);
   assert.equal(await d.version('new'),'TAG');
   assert.deepEqual((await d.list('F1',null)).map(f=>f.version),['TAG','5'])});
+
+const APPR='https://mymemo-sync-helper.mahirogoto.workers.dev/app-return';
+function appDrive(){const store=mem(),opened=[];
+  const d=SyncDrive.create({clientId:'cid',helper:'https://helper.test',redirectUri:APPR,store,openUrl:u=>opened.push(u)});return {d,store,opened}}
+test('in the apps, sign-in opens the browser instead of leaving the page',async()=>{
+  const {d,store,opened}=appDrive();globalThis.location={assign(){throw new Error('page left')}};
+  await d.signIn();
+  assert.equal(opened.length,1);const u=new URL(opened[0]);
+  assert.equal(u.searchParams.get('redirect_uri'),APPR);
+  assert.equal(u.searchParams.get('state'),JSON.parse(store.getItem('mymemo.oauth')).state)});
+test('in the apps, sign-in finishes from the app link (the page address is not touched)',async()=>{
+  const {d,store}=appDrive();store.setItem('mymemo.oauth',JSON.stringify({verifier:'V',state:'S'}));
+  globalThis.location={search:'',pathname:'/'};globalThis.history={state:null,replaceState(){throw new Error('history touched')}};
+  stub([[/POST https:\/\/helper\.test\/token/,c=>{const b=JSON.parse(c.init.body);assert.equal(b.redirect_uri,APPR);assert.equal(b.code,'C');return J({access_token:'at',refresh_token:'rt',expires_in:3599})}],
+        [/GET .*\/about\?/,()=>J({user:{emailAddress:'me@example.com'}})]]);
+  assert.deepEqual(await d.finishSignIn('mymemo://signin?code=C&state=S'),{email:'me@example.com'});
+  assert.equal(d.signedIn(),true)});
+test('an app link with the wrong state is refused',async()=>{
+  const {d,store}=appDrive();store.setItem('mymemo.oauth',JSON.stringify({verifier:'V',state:'S'}));stub([]);
+  await assert.rejects(d.finishSignIn('mymemo://signin?code=C&state=BAD'),e=>e.kind==='denied');assert.equal(calls.length,0)});
