@@ -1,0 +1,7 @@
+name = "mymemo-sync-helper"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+
+[vars]
+# public OAuth client ID (also in src/index.html); the secret is set with `npx wrangler secret put GOOGLE_CLIENT_SECRET`
+GOOGLE_CLIENT_ID = "SET-ME.apps.googleusercontent.com"
