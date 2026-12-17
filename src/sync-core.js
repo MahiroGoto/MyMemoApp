@@ -25,7 +25,9 @@ const SyncCore=(()=>{
     if(sameContent(local,remote))return {keep:remote,copy:null};
     const [keep,old]=local.updated>remote.updated?[local,remote]:[remote,local];
     const copy=JSON.parse(JSON.stringify(old));
-    copy.id=newId;copy.title=(old.title&&old.title.trim()?old.title:'Untitled')+' (conflict copy)';copy.updated=now;
+    // named like the memo list names it: the title, else the first line of text, else "Untitled"
+    const first=String(old.plain||'').split('\n').map(t=>t.trim()).find(Boolean)||'';
+    copy.id=newId;copy.title=((old.title||'').trim()||first.slice(0,40)||'Untitled')+' (conflict copy)';copy.updated=now;
     return {keep,copy};
   }
   const tombstone=(id,now)=>({id,deleted:true,updated:now});
