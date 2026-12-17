@@ -232,7 +232,13 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 @keyframes spulse{50%{opacity:.25}}
 #bk{position:relative}
 #bk .sdot{position:absolute;right:5px;top:6px}
-#sdotM{margin:0 4px}
+/* a memo's own sync switch: outline = this memo stays on this device, filled green = synced */
+#msync{position:relative;color:var(--mute)}
+#msync[hidden]{display:none}
+#msync.on{color:#3f9a5c}
+#msync.on svg path{fill:#bfe3c9}
+#msync .sdot{position:absolute;right:4px;bottom:8px}
+.meta .syncm{color:#3f9a5c}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -252,7 +258,7 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 <section class="view" id="vMemo" hidden>
   <div class="bar">
     <button class="ib" id="back" aria-label="Back to list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <input id="title" placeholder="Title" aria-label="Memo title" autocomplete="off"><i class="sdot" id="sdotM"></i>
+    <input id="title" placeholder="Title" aria-label="Memo title" autocomplete="off"><button class="ib" id="msync" hidden aria-label="Sync this memo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a5 5 0 01-.6-9.96A6 6 0 0118 9a4 4 0 01-1 9z"/></svg><i class="sdot" id="sdotM"></i></button>
     <button class="ib" id="undo" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
     <button class="ib" id="redo" aria-label="Redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
     <button class="ib" id="exp" aria-label="Export as PNG"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></button>
@@ -347,6 +353,7 @@ const KINDS=[
 const WIDTHS=[2,4,8];
 const PAPERS=[['plain','White'],['dots','Dots'],['grid','Grid']];
 const IC={
+ cloud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a5 5 0 01-.6-9.96A6 6 0 0118 9a4 4 0 01-1 9z"/></svg>',
  text:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>',
  ink:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>',
  eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
@@ -439,7 +446,7 @@ function renderList(){
     const ink=m.layers.some(l=>l.strokes?.length),img=m.layers.some(l=>l.type==='image');
     return `<li><button class="row" data-id="${esc(m.id)}">
       <span class="date"><b>${d.getDate()}</b><small>${MON[d.getMonth()]} ${d.getFullYear()}</small></span>
-      <span><div class="ttl">${esc(titleOf(m))}</div><div class="meta"><span>${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</span>${ink?`<span>${IC.ink} sketch</span>`:''}${img?`<span>${IC.img} picture</span>`:''}</div></span>
+      <span><div class="ttl">${esc(titleOf(m))}</div><div class="meta"><span>${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</span>${ink?`<span>${IC.ink} sketch</span>`:''}${img?`<span>${IC.img} picture</span>`:''}${m.sync&&SYNC_OK&&syncCfg().on?`<span class="syncm">${IC.cloud} synced</span>`:''}</div></span>
       <span class="count"><b>${m.chars||0}</b>chars</span></button></li>`}).join('')
    :`<li class="empty"><svg viewBox="0 0 120 120" fill="none"><rect x="26" y="18" width="62" height="84" rx="8" fill="var(--card)" stroke="var(--green)" stroke-width="3"/><path d="M38 40h38M38 52h38M38 64h22" stroke="var(--green)" stroke-width="3" stroke-linecap="round"/><path d="M70 92l24-24 8 8-24 24-11 3z" fill="var(--green2)" stroke="var(--deep)" stroke-width="3" stroke-linejoin="round"/></svg>${q?'No memo matches your search.':'No memos yet. Tap <b>＋</b> to write or sketch your first one.'}</li>`;
 }
@@ -447,7 +454,7 @@ $('list').addEventListener('click',e=>{const b=e.target.closest('.row');if(b)ope
 $('q').addEventListener('input',renderList);
 $('add').addEventListener('click',()=>{
   const ink={id:uid('l'),type:'ink',name:'Ink 1',visible:true,opacity:1,strokes:[]};
-  const m={id:uid('m'),title:'',html:'',plain:'',chars:0,paper:'plain',created:Date.now(),updated:Date.now(),
+  const m={id:uid('m'),title:'',html:'',plain:'',chars:0,paper:'plain',sync:false,created:Date.now(),updated:Date.now(),
     layers:[{id:'t',type:'text',name:'Text',visible:true,opacity:1},ink],active:ink.id};
   m.paper='dots'; // new memos start on dot-grid paper
   memos[m.id]=m;persist(m,true);openMemo(m.id,true);
@@ -491,7 +498,7 @@ function openMemo(id,fresh){
   hist=[];fut=[];
   for(const [k,el] of els)if(el!==ed0)dropEl(el);
   els.clear();els.set('t',ed0);ed=ed0;range=null;
-  $('title').value=cur.title||'';
+  $('title').value=cur.title||'';updMsync();
   ed0.innerHTML=clean(cur.html);
   cur.html=ed0.innerHTML; // the browser's form of the same text, so opening alone never counts as a change
   order=[];redoOrder=[];
@@ -1233,6 +1240,7 @@ function cleanMemo(m){
     m.html=clean(m.html);m.title=String(m.title||'');m.plain=String(m.plain||'');m.chars=+m.chars||0;
     if(!['plain','dots','grid'].includes(m.paper))m.paper='plain';
     m.created=+m.created||Date.now();m.updated=+m.updated||m.created;
+    m.sync=m.sync===true;
     return m;
 }
 function updNote(){$('store').textContent=syncCfg().on?'Synced with Google Drive'+(syncCfg().email?' · '+syncCfg().email:''):'Stored only on this device · '+lastBackup().toLowerCase()}
@@ -1248,6 +1256,7 @@ let syncState='off',syncAt=0,listTimer=null;
 const SYNC_WORDS={ok:'Synced',busy:'Syncing…',offline:'Offline · changes wait on this device',auth:'Sign in again to keep syncing'};
 function showSync(){
   for(const id of ['sdotL','sdotM']){const d=$(id);if(syncState==='off')delete d.dataset.s;else d.dataset.s=syncState}
+  updMsync();
   $('bk').setAttribute('aria-label','Backup and restore'+(syncState==='off'?'':' · '+SYNC_WORDS[syncState]));
   if(!SYNC_OK)return;
   const c=syncCfg();$('syncBox').hidden=false;$('syncOn').checked=!!c.on;$('syncAct').hidden=!c.on;
@@ -1260,9 +1269,11 @@ const ago=t=>{const s=Math.round((Date.now()-t)/1000);return s<10?'just now':s<6
 function startSync(){
   sync=SyncEngine.create({drive,core:SyncCore,
     // the open memo first takes in what was typed, so a change here is never mistaken for an unchanged memo
-    getMemo:id=>{if(cur?.id===id)syncText();return memos[id]},
-    allMemos:()=>{if(cur)syncText();return Object.values(memos)},
+    // the sync loop only sees memos whose own switch is on
+    getMemo:id=>{if(cur?.id===id)syncText();return memos[id]?.sync?memos[id]:undefined},
+    allMemos:()=>{if(cur)syncText();return Object.values(memos).filter(m=>m.sync)},
     putMemo:m=>{
+      m.sync=true;   // a memo that comes from Drive is a synced memo
       const open=cur?.id===m.id&&cur!==m;memos[m.id]=m;clearTimeout(timers[m.id]);tx('readwrite',s=>s.put(m)).catch(()=>{});
       if(open){const t=tab,y=pad.scrollTop;openMemo(m.id);setTab(t);pad.scrollTop=y}   // reload the open memo in place
     },
@@ -1279,8 +1290,24 @@ function startSync(){
       if(a.kind==='conflict')toast('Edited on two devices · both versions kept');
       clearTimeout(listTimer);listTimer=setTimeout(()=>{if(!$('vList').hidden)renderList()},300);
     }});
-  sync.start();
+  (async()=>{
+    // memos from before the per-memo switch: on if this device already synced them, else off
+    for(const m of Object.values(memos))if(m.sync===undefined){m.sync=!!(await stGet(m.id).catch(()=>null));save(m,true)}
+    sync?.start();renderList();updMsync();
+  })();
 }
+// the memo's cloud button: shown while this device is connected to Drive
+function updMsync(){
+  const b=$('msync'),on=!!(SYNC_OK&&syncCfg().on&&cur);b.hidden=!on;if(!on)return;
+  b.classList.toggle('on',!!cur.sync);
+  b.setAttribute('aria-label',cur.sync?'This memo syncs to your other devices · tap to keep it on this device only':'This memo is on this device only · tap to sync it');
+  const d=$('sdotM');if(!cur.sync)delete d.dataset.s;
+}
+$('msync').addEventListener('click',()=>{
+  if(!cur)return;syncText();cur.sync=!cur.sync;save(cur,true);updMsync();showSync();
+  if(cur.sync){sync?.shared(cur.id);toast('This memo now syncs to your other devices')}
+  else{sync?.removed(cur.id);toast('Removed from Drive and your other devices · kept here')}
+});
 async function syncBoot(){
   if(!SYNC_OK)return;
   try{
