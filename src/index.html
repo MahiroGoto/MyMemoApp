@@ -131,7 +131,13 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 #chips.dragging .lc{transition:transform .15s}
 .lc.lift{transition:none!important;z-index:2;position:relative;box-shadow:0 0 0 2px #fff,0 8px 20px #0005;background:#2f6b45}
 .lc.add svg{width:20px;height:20px}
-#pad{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;background:#e9efe9}
+#pad{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;background:#fff;--k:1;--top:0px}
+/* The strip above the page (room for the floating layer buttons) is drawn as the same paper,
+   lined up with the page's own dots/grid, so the buttons float on one continuous sheet.
+   --k = page scale (set in fit), --top = strip height. "local" makes it scroll with the page. */
+.padw.hc #pad{--top:56px}
+#pad.dots{background-image:radial-gradient(circle,#cfdcd2 calc(.9px*var(--k)),transparent calc(1.3px*var(--k)));background-size:calc(24px*var(--k)) calc(24px*var(--k));background-position:calc(-12px*var(--k)) calc(var(--top) - 12px*var(--k));background-attachment:local}
+#pad.grid{background-image:linear-gradient(#ebf1ec calc(.6px*var(--k)),transparent calc(.6px*var(--k))),linear-gradient(90deg,#ebf1ec calc(.6px*var(--k)),transparent calc(.6px*var(--k)));background-size:calc(24px*var(--k)) calc(24px*var(--k));background-position:0 var(--top);background-attachment:local}
 #wrap{position:relative;overflow:hidden}
 #sheet{position:absolute;left:0;top:0;width:400px;transform-origin:0 0;background-color:#fff;overflow:hidden}
 /* paper: kept faint so text and drawings stand out (same colours in paperPaint for PNG export) */
@@ -441,6 +447,7 @@ function setTab(t){
 function modeClass(){
   const a=activeLayer();
   sheet.className=`${cur?.paper||'plain'} m-${tab}${tab==='lay'&&a?.type!=='image'?' noimg':''}`;
+  pad.className=cur?.paper||'plain'; // the strip above the page shows the same paper
 }
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{const t=b.dataset.t;if(t==='draw'&&activeLayer()?.type==='image'){tab='draw';ensureInk()}setTab(t);if(t==='type')ed.focus()}));
 
@@ -751,7 +758,7 @@ function fit(){
   const h=pw===PW?(need>H?need+300:H):need;
   if(pw===PW&&h===H)return;
   PW=pw;K=k;H=h;SC=scaleFor();
-  sheet.style.transform=`scale(${K})`;sheet.style.height=H+'px';
+  sheet.style.transform=`scale(${K})`;sheet.style.height=H+'px';pad.style.setProperty('--k',K);
   $('wrap').style.height=H*K+'px';
   sizeCanvas(touch);
   for(const l of cur.layers)if(l.type==='ink'){const c=els.get(l.id);if(c){sizeCanvas(c);paintLayer(l)}}
