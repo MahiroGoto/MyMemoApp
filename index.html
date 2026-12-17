@@ -11,11 +11,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyMemo">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="92e38205">
+<meta name="app-version" content="b7a37a8d">
 <title>MyMemo</title>
 <meta name="claude:search" content="MyMemo, a soft green mobile memo app that keeps memos only on the phone. A list shows each memo's date, character count and title, with a round plus button. Inside a memo you type with per-character size and colour, draw with your finger in pen, marker, dashed or dotted lines, add photos you can drag and pinch to resize, stack everything in named layers, pick white, dot-grid or square-grid paper, export a PNG and back everything up to a file. Like a notes, sketchbook or layered drawing app.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- crossorigin makes the font stylesheet readable, so the offline cache can keep it -->
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet" crossorigin="anonymous">
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#eef5ef,#121a15);
@@ -28,6 +30,11 @@
 --deep:light-dark(#2f6b45,#9ed3ac);
 --accent:light-dark(#e8775b,#f2967d);
 --sh:light-dark(0 1px 2px #2f6b4514,#0006 0 1px 2px)}
+/* iPadOS / iOS before 17.5 and Chrome before 123 don't know light-dark(): give them the same colours plainly */
+@supports not (color:light-dark(#000,#fff)){
+:root{--bg:#eef5ef;--card:#ffffff;--line:#dfece2;--ink:#1f3326;--mute:#647a6b;--green:#a9cdb0;--green2:#d5e8d9;--deep:#2f6b45;--accent:#e8775b;--sh:0 1px 2px #2f6b4514}
+@media(prefers-color-scheme:dark){:root{--bg:#121a15;--card:#1b2620;--line:#2a382e;--ink:#e3eee6;--mute:#93a898;--green:#3f6b4b;--green2:#24382b;--deep:#9ed3ac;--accent:#f2967d;--sh:#0006 0 1px 2px}}
+}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
@@ -130,8 +137,9 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 #pad{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;background:#e9efe9}
 #wrap{position:relative;overflow:hidden}
 #sheet{position:absolute;left:0;top:0;width:400px;transform-origin:0 0;background-color:#fff;overflow:hidden}
-#sheet.dots{background-image:radial-gradient(circle,#b5c6b9 1.3px,transparent 1.7px);background-size:24px 24px;background-position:-12px -12px}
-#sheet.grid{background-image:linear-gradient(#dde8df 1px,transparent 1px),linear-gradient(90deg,#dde8df 1px,transparent 1px);background-size:24px 24px}
+/* paper: kept faint so text and drawings stand out (same colours in paperPaint for PNG export) */
+#sheet.dots{background-image:radial-gradient(circle,#cfdcd2 .9px,transparent 1.3px);background-size:24px 24px;background-position:-12px -12px}
+#sheet.grid{background-image:linear-gradient(#ebf1ec .6px,transparent .6px),linear-gradient(90deg,#ebf1ec .6px,transparent .6px);background-size:24px 24px}
 #ed{position:absolute;left:0;top:0;width:100%;padding:18px 20px 40px;font-size:17px;line-height:1.6;color:#1f2a22;outline:none;white-space:pre-wrap;overflow-wrap:anywhere;font-family:"Zen Kaku Gothic New",system-ui,sans-serif}
 #ed:empty::before{content:attr(data-ph);color:#9aaa9f}
 #sheet canvas,#sheet img{position:absolute;left:0;top:0;pointer-events:none;-webkit-user-drag:none}
@@ -311,14 +319,22 @@ function openDB(){return new Promise((res,rej)=>{
 function tx(mode,fn){return new Promise((res,rej)=>{
   if(!idb)return rej(new Error('no db'));
   const t=idb.transaction('memos',mode),s=t.objectStore('memos'),r=fn(s);
-  t.oncomplete=()=>res(r?.result);t.onerror=()=>rej(t.error)})}
+  // a full disk aborts the transaction (no error event), so listen for that too
+  t.oncomplete=()=>res(r?.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error('aborted'))})}
 const timers={};
-function persist(m,now){
-  m.updated=Date.now();
+let saveWarned=0;
+// write a memo to the device (debounced unless now=true); does not change its date
+function save(m,now){
   clearTimeout(timers[m.id]);
-  const go=()=>tx('readwrite',s=>s.put(m)).catch(()=>toast('Could not save on this device'));
+  const go=()=>{delete timers[m.id];tx('readwrite',s=>s.put(m)).catch(e=>{
+    if(Date.now()-saveWarned<8000)return;saveWarned=Date.now();
+    toast(e?.name==='QuotaExceededError'||/quota|abort/i.test(e?.message||'')?'Could not save · the device storage is full. Back up, then delete old memos or pictures':'Could not save on this device')})};
   now?go():timers[m.id]=setTimeout(go,500);
 }
+// the memo content changed: stamp it, then save. Only real changes do this, so "newer" in a restore means really newer.
+function persist(m,now){m.updated=Date.now();save(m,now)}
+// save right away if a save is waiting
+const flushSave=m=>{if(timers[m.id])save(m,true)};
 function removeMemo(id){delete memos[id];clearTimeout(timers[id]);tx('readwrite',s=>s.delete(id)).catch(()=>{})}
 
 /* bring over memos from the earlier version */
@@ -380,15 +396,21 @@ $('add').addEventListener('click',()=>{
 const sheet=$('sheet'),pad=$('pad'),ed=$('ed'),touch=$('touch'),tctx=touch.getContext('2d');
 const LW=400;// logical page width, same on every device
 const els=new Map();let W=LW,H=0,K=1,SC=DPR,PW=0,hist=[],fut=[];
+// one undo order across text and layers: 'T' = a run of typing, 'L' = one layer/drawing step
+let order=[],redoOrder=[];
 
 function openMemo(id,fresh){
   cur=memos[id];if(!cur)return;
   hist=[];fut=[];
-  for(const [k,el] of els)if(el!==ed)el.remove();
+  for(const [k,el] of els)if(el!==ed)dropEl(el);
   els.clear();els.set('t',ed);
   $('title').value=cur.title||'';
   ed.innerHTML=clean(cur.html);
+  cur.html=ed.innerHTML; // the browser's form of the same text, so opening alone never counts as a change
+  order=[];redoOrder=[];
   $('vList').hidden=true;$('vMemo').hidden=false;
+  // a history step, so the Android back gesture returns to the list instead of closing the app
+  try{if(!history.state?.memo)history.pushState({memo:1},'')}catch(e){}
   H=0;PW=0;pad.scrollTop=0;
   setPaper(cur.paper||'plain',true);
   renderLayers();
@@ -400,10 +422,14 @@ function closeMemo(){
   if(!cur)return;
   const m=cur;syncText();cur=null;
   if(!m.title.trim()&&!m.plain.trim()&&!m.layers.some(l=>l.type==='image'||l.strokes?.length))removeMemo(m.id);
-  else persist(m,true);
+  else flushSave(m);
+  ['dlg','xdlg'].forEach(d=>$(d).hidden=true);
   $('vMemo').hidden=true;$('vList').hidden=false;renderList();snap();
 }
-$('back').addEventListener('click',closeMemo);
+// leave through the history step added in openMemo; popstate then closes the memo
+function leaveMemo(){if(history.state?.memo)history.back();else closeMemo()}
+addEventListener('popstate',()=>{if(cur)closeMemo()});
+$('back').addEventListener('click',leaveMemo);
 $('title').addEventListener('input',()=>{cur.title=$('title').value;persist(cur)});
 
 /* ---------- tabs ---------- */
@@ -439,7 +465,7 @@ let nextSize=17;
 function fmt(fn){
   if(!cur)return;restore();
   try{fn()}catch(e){}
-  fixFonts();syncText();
+  fixFonts();syncText();noteText();
   const s=getSelection();if(s.rangeCount)range=s.getRangeAt(0).cloneRange();
 }
 $('tSize').innerHTML=TSIZES.map(([l,v])=>`<button class="chip" data-v="${v}" aria-label="Text size ${l}" style="font-size:${7+v/3.4}px">${l}</button>`).join('');
@@ -466,11 +492,15 @@ document.addEventListener('selectionchange',()=>{
 });
 function syncText(){
   if(!cur)return;
-  cur.html=ed.innerHTML;cur.plain=ed.innerText.replace(/\n{3,}/g,'\n\n');
-  cur.chars=[...cur.plain.replace(/\s*\n\s*/g,'')].length;
-  persist(cur);fit();
+  const html=ed.innerHTML;
+  if(html!==cur.html){ // only a real change updates the memo's date
+    cur.html=html;cur.plain=ed.innerText.replace(/\n{3,}/g,'\n\n');
+    cur.chars=[...cur.plain.replace(/\s*\n\s*/g,'')].length;
+    persist(cur);
+  }
+  fit();
 }
-ed.addEventListener('input',()=>{fixFonts();syncText()});
+ed.addEventListener('input',()=>{fixFonts();syncText();noteText()});
 ed.addEventListener('paste',e=>{
   const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));
   e.preventDefault();
@@ -489,39 +519,64 @@ try{document.execCommand('defaultParagraphSeparator',false,'div')}catch(e){}
 const activeLayer=()=>cur?.layers.find(l=>l.id===cur.active);
 const idx=id=>cur.layers.findIndex(l=>l.id===id);
 function snapLayers(){return cur.layers.map(l=>({...l,strokes:l.strokes?.slice()}))}
-function remember(){hist.push({layers:snapLayers(),active:cur.active});if(hist.length>60)hist.shift();fut=[];undoState()}
+function remember(){
+  hist.push({layers:snapLayers(),active:cur.active});
+  if(hist.length>60){hist.shift();const i=order.indexOf('L');if(i>=0)order.splice(i,1)}
+  fut=[];redoOrder=redoOrder.filter(k=>k!=='L');order.push('L');undoState();
+}
+// take back the last remember() (the step turned out to change nothing)
+function forget(){const h=hist.pop();const i=order.lastIndexOf('L');if(i>=0)order.splice(i,1);return h}
+// typing or formatting: one 'T' entry per run of text edits
+function noteText(){if(stepping)return;if(order.at(-1)!=='T')order.push('T');redoOrder=redoOrder.filter(k=>k!=='T');undoState()}
 function nextName(type){const base=type==='ink'?'Ink':'Picture';let n=0;cur.layers.forEach(l=>{const m=l.name.match(new RegExp('^'+base+' (\\d+)$'));if(m)n=Math.max(n,+m[1])});return base+' '+(n+1)}
 function addLayer(l,above=cur.active){const i=idx(above);cur.layers.splice(i<0?cur.layers.length:i+1,0,l);cur.active=l.id}
 function ensureInk(){
   const a=activeLayer();if(a?.type==='ink'){if(!a.visible){a.visible=true;renderLayers()}return a}
   const i=idx(cur.active);
-  let l=cur.layers.slice(i+1).find(l=>l.type==='ink');
+  let l=cur.layers.slice(i+1).find(l=>l.type==='ink'),changed=!l||!l.visible;
   if(!l){l={id:uid('l'),type:'ink',name:nextName('ink'),visible:true,opacity:1,strokes:[]};addLayer(l);toast(`New layer “${l.name}” for drawing`)}
   else{cur.active=l.id;toast(`Drawing on “${l.name}”`)}
-  l.visible=true;renderLayers();persist(cur);return l;
+  // a new or re-shown layer is a change; only switching the active layer is not
+  l.visible=true;renderLayers();changed?persist(cur):save(cur);return l;
+}
+// a picture must keep at least this much on the page, so it can always be grabbed again
+function keepOn(a){const m=Math.min(40,a.w/2);a.x=Math.min(W-m,Math.max(m-a.w,a.x));a.y=Math.max(0,a.y)}
+/* small thumbnails for the layer buttons and list: putting the full picture (often megabytes)
+   into those buttons on every redraw made the app slow */
+const thumbs=new Map();
+function thumbOf(l){
+  const key=l.id+':'+l.src.length;let t=thumbs.get(key);if(t)return t;
+  const im=els.get(l.id);if(!im?.complete||!im.naturalWidth)return'';
+  const s=96/Math.max(im.naturalWidth,im.naturalHeight),c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(im.naturalWidth*s));c.height=Math.max(1,Math.round(im.naturalHeight*s));
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  t=c.toDataURL('image/jpeg',.8);thumbs.set(key,t);return t;
 }
 function renderLayers(){
-  const seen=new Set();
+  const seen=new Set();let newInk=false;
   cur.layers.forEach((l,i)=>{
     let el=els.get(l.id);
     if(!el){
       el=l.type==='image'?Object.assign(new Image(),{src:l.src,draggable:false,alt:''}):document.createElement('canvas');
-      if(l.type==='image')el.onload=()=>{};
+      if(l.type==='image')el.onload=()=>{if(cur?.layers.includes(l)){renderChips();renderPanel()}};
       els.set(l.id,el);sheet.insertBefore(el,touch);
-      if(l.type==='ink')sizeCanvas(el),paintLayer(l);
+      if(l.type==='ink'){newInk=true;sizeCanvas(el),paintLayer(l)}
     }
     seen.add(l.id);
     el.style.zIndex=i+1;el.style.opacity=l.opacity;el.style.display=l.visible?'':'none';
-    if(l.type==='image')Object.assign(el.style,{left:l.x+'px',top:l.y+'px',width:l.w+'px',height:l.h+'px'});
+    if(l.type==='image'){keepOn(l);Object.assign(el.style,{left:l.x+'px',top:l.y+'px',width:l.w+'px',height:l.h+'px'})}
   });
-  for(const [k,el] of els)if(!seen.has(k)){el.remove();els.delete(k)}
+  let gone=false;
+  for(const [k,el] of els)if(!seen.has(k)){if(el.tagName==='CANVAS')gone=true;dropEl(el);els.delete(k)}
+  // the number of ink canvases changed: check the sharpness still fits in memory
+  if((newInk||gone)&&H&&Math.abs(scaleFor()-SC)>.01){PW=0;fit()}
   modeClass();if(tab==='lay')renderPanel();renderChips();drawSel();
 }
 const chips=$('chips');
 function renderChips(){
   const hc=!!cur&&tab!=='lay';chips.hidden=!hc;chips.parentElement.classList.toggle('hc',hc);if(!hc)return;
   const on=l=>tab==='type'?l.type==='text':l.id===cur.active;
-  chips.innerHTML=cur.layers.slice().reverse().map(l=>`<button class="lc${on(l)?' on':''}${l.visible?'':' off'}" data-id="${esc(l.id)}" aria-pressed="${on(l)}" title="${esc(l.name)}">${l.type==='image'?`<img src="${esc(l.src)}" alt="">`:IC[l.type]}<span>${esc(l.name)}</span></button>`).join('')
+  chips.innerHTML=cur.layers.slice().reverse().map(l=>`<button class="lc${on(l)?' on':''}${l.visible?'':' off'}" data-id="${esc(l.id)}" aria-pressed="${on(l)}" title="${esc(l.name)}">${l.type==='image'?`<img src="${thumbOf(l)}" alt="">`:IC[l.type]}<span>${esc(l.name)}</span></button>`).join('')
     +`<button class="lc add" data-add="1" aria-label="New ink layer" title="New ink layer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`;
   chips.querySelector('.on')?.scrollIntoView?.({block:'nearest',inline:'nearest'});
 }
@@ -533,7 +588,7 @@ chips.addEventListener('click',e=>{
     renderLayers();persist(cur);if(tab!=='draw')setTab('draw');toast(`Added “${l.name}”`);return;
   }
   const l=cur.layers.find(x=>x.id===b.dataset.id);if(!l)return;
-  cur.active=l.id;l.visible=true;persist(cur);
+  const wasHidden=!l.visible;cur.active=l.id;l.visible=true;wasHidden?persist(cur):save(cur);
   const want=l.type==='text'?'type':'draw';
   renderLayers();
   if(tab!==want)setTab(want);
@@ -546,14 +601,14 @@ function renderPanel(){
   const a=activeLayer();
   $('lays').innerHTML=cur.layers.map((l,i)=>[l,i]).reverse().map(([l,i])=>`<li class="lr${l.id===cur.active?' on':''}" data-id="${esc(l.id)}">
     <button class="ib" data-a="vis" aria-pressed="${l.visible}" aria-label="${l.visible?'Hide':'Show'} ${esc(l.name)}">${IC.eye}</button>
-    <button class="pick" data-a="pick"><span class="ico">${l.type==='image'?`<img src="${esc(l.src)}" alt="">`:IC[l.type]}</span><span class="nm">${esc(l.name)}</span></button>
+    <button class="pick" data-a="pick"><span class="ico">${l.type==='image'?`<img src="${thumbOf(l)}" alt="">`:IC[l.type]}</span><span class="nm">${esc(l.name)}</span></button>
     <button class="ib" data-a="up" aria-label="Move up" ${i===cur.layers.length-1?'disabled':''}>${IC.up}</button>
     <button class="ib" data-a="dn" aria-label="Move down" ${i===0?'disabled':''}>${IC.dn}</button>
     ${l.type==='text'?'<span class="ib"></span>':`<button class="ib" data-a="del" aria-label="Delete ${esc(l.name)}">${IC.del}</button>`}</li>`).join('');
   $('actCtl').innerHTML=a?`<div class="ctl"><label for="lname">Name</label><input id="lname" maxlength="40" value="${esc(a.name)}" autocomplete="off" enterkeyhint="done"><span></span></div>
     <p class="hint">${a.type==='image'?'Drag the picture to move it · pinch with two fingers or drag the round corner handle to resize.':a.type==='ink'?'Switch to Draw to sketch on this layer.':'Text sits on this layer; switch to Type to edit it.'}</p>
     <div class="ctl"><label for="op">Opacity</label><input type="range" id="op" min="5" max="100" value="${Math.round(a.opacity*100)}"><output>${Math.round(a.opacity*100)}%</output>
-    ${a.type==='image'?`<label for="sz">Size</label><input type="range" id="sz" min="10" max="150" value="${Math.round(a.w/W*100)}"><output>${Math.round(a.w/W*100)}%</output>`:''}</div>`:'';
+    ${a.type==='image'?`<label for="sz">Size</label><input type="range" id="sz" min="10" max="300" value="${Math.round(a.w/W*100)}"><output>${Math.round(a.w/W*100)}%</output>`:''}</div>`:'';
   $('paper').innerHTML=PAPERS.map(([k,l])=>`<button class="chip" data-p="${k}" aria-pressed="${cur.paper===k}">${l}</button>`).join('');
 }
 $('lays').addEventListener('click',e=>{
@@ -566,7 +621,7 @@ $('lays').addEventListener('click',e=>{
     if(a==='dn'&&i>0)[cur.layers[i],cur.layers[i-1]]=[cur.layers[i-1],cur.layers[i]];
     if(a==='del'){cur.layers.splice(i,1);if(cur.active===id)cur.active=cur.layers[Math.max(0,i-1)].id;toast(`“${l.name}” deleted · undo to bring it back`)}
   }
-  renderLayers();persist(cur);fit();
+  renderLayers();a==='pick'?save(cur):persist(cur);fit();
 });
 $('actCtl').addEventListener('pointerdown',e=>{if(e.target.type==='range')remember()});
 $('actCtl').addEventListener('input',e=>{
@@ -584,6 +639,10 @@ $('file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value
 $('paper').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b){setPaper(b.dataset.p);renderPanel()}});
 function setPaper(p,quiet){cur.paper=p;modeClass();if(!quiet)persist(cur)}
 
+function hasAlpha(c){
+  try{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i]<250)return true;return false}
+  catch(e){return true}
+}
 async function addImage(file){
   if(!cur)return;
   try{
@@ -592,7 +651,8 @@ async function addImage(file){
     const max=1600,k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
     const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
     c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
-    const src=/png|gif|webp/.test(file.type)?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.86);
+    // keep PNG only when the picture really has see-through parts; screenshots become much smaller JPEGs
+    const src=/png|gif|webp/.test(file.type)&&hasAlpha(c)?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.86);
     remember();
     const w=Math.min(W*.86,c.width/DPR),h=w*c.height/c.width;
     const l={id:uid('l'),type:'image',name:nextName('image'),visible:true,opacity:1,src,x:(W-w)/2,y:Math.max(Math.max(0,pad.scrollTop-56)/K+20,Math.min(ed.offsetHeight-20,(pad.scrollTop+pad.clientHeight*.4)/K)),w,h};
@@ -611,6 +671,16 @@ function contentBottom(){
   }
   return b;
 }
+/* Canvas sharpness. iPad Safari stops drawing canvases silently past ~16.7 M pixels each, or when all
+   canvases together use too much memory. Long pages with many ink layers lower the sharpness a little
+   instead of going blank. */
+const PX_ONE=16e6,PX_ALL=48e6;
+function scaleFor(){
+  const n=1+(cur?cur.layers.filter(l=>l.type==='ink').length:0),area=W*Math.max(H,1);
+  return Math.max(.5,Math.min(DPR*K,2.6,Math.sqrt(PX_ONE/area),Math.sqrt(PX_ALL/(area*n))));
+}
+// give a removed canvas's memory back straight away (Safari holds it until garbage collection)
+function dropEl(el){if(el.tagName==='CANVAS'){el.width=0;el.height=0}el.remove()}
 function sizeCanvas(c){c.width=Math.round(W*SC);c.height=Math.round(H*SC);c.style.width=W+'px';c.style.height=H+'px'}
 function fit(){
   if(!cur||$('vMemo').hidden)return;
@@ -619,7 +689,7 @@ function fit(){
   const need=Math.max(vh,Math.ceil(contentBottom()+vh*.5));
   const h=pw===PW?(need>H?need+300:H):need;
   if(pw===PW&&h===H)return;
-  PW=pw;K=k;SC=Math.min(DPR*k,2.6);H=h;
+  PW=pw;K=k;H=h;SC=scaleFor();
   sheet.style.transform=`scale(${K})`;sheet.style.height=H+'px';
   $('wrap').style.height=H*K+'px';
   sizeCanvas(touch);
@@ -663,21 +733,41 @@ function eraseAt(l,x,y){
   l.strokes=l.strokes.filter(s=>{for(let i=0;i<s.p.length;i+=2)if((s.p[i]-x)**2+(s.p[i+1]-y)**2<rr*rr){hit=true;return false}return true});
   if(hit)paintLayer(l);return hit;
 }
+// drop a stroke or erase that was just started (a second finger came down, or the Pencil took over)
+function cancelStroke(){
+  if(act&&!act.move&&!act.resize){
+    if(!act.erase||act.hit){const h=forget();cur.layers=h.layers;cur.active=h.active;renderLayers();cur.layers.forEach(l=>l.type==='ink'&&paintLayer(l))}else forget();
+    undoState();
+  }
+  act=null;drawSel();
+}
+// Apple Pencil / stylus: once one is used, only the pen draws; fingers scroll, and a resting palm is ignored
+let penSeen=false;
+const penDown=()=>[...pts.values()].some(p=>p.t==='pen');
 touch.addEventListener('pointerdown',e=>{
-  if(!cur)return;e.preventDefault();touch.setPointerCapture(e.pointerId);
-  pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(!cur)return;e.preventDefault();
+  if(e.pointerType==='pen'){
+    penSeen=true;
+    if([...pts.values()].some(p=>p.t!=='pen')){ // a palm or finger got there first: forget it
+      if(act&&!act.move&&!act.resize)cancelStroke();else act=null;
+      for(const [id,p] of pts)if(p.t!=='pen')pts.delete(id);
+      pan=null;pinch=null;
+    }
+  }else if(penDown())return; // the palm while the pen is drawing
+  touch.setPointerCapture(e.pointerId);
+  pts.set(e.pointerId,{x:e.clientX,y:e.clientY,t:e.pointerType});
   const sel=activeLayer();
   if(pts.size===2&&tab!=='type'&&sel?.type==='image'&&sel.visible){ // two fingers on a picture: pinch to resize
     if(!act?.move&&!act?.resize)remember();
     act=null;pan=null;pinch={d0:dist(),o:{...sel},a:sel};return;
   }
   if(pts.size===2){ // two fingers: scroll instead of drawing
-    if(act&&!act.move&&!act.resize){if(!act.erase||act.hit){const h=hist.pop();cur.layers=h.layers;cur.active=h.active;renderLayers();cur.layers.forEach(l=>l.type==='ink'&&paintLayer(l))}else hist.pop();undoState()}
-    act=null;drawSel();pan={y:avg()};return;
+    cancelStroke();pan={y:avg()};return;
   }
   if(pts.size>2)return;
   const [x,y]=pt(e);
   const imgMode=sel?.type==='image'&&sel.visible;
+  if(tab==='draw'&&!imgMode&&penSeen&&e.pointerType==='touch'){pan={y:e.clientY};return} // finger scrolls once the Pencil is in use
   if(tab==='draw'&&!imgMode){
     const l=ensureInk();remember();chips.classList.add('fade');
     if(pref.kind==='erase'){act={erase:true,l,hit:eraseAt(l,x,y)};return}
@@ -691,7 +781,7 @@ touch.addEventListener('pointerdown',e=>{
   }
 });
 const avg=()=>{let s=0;for(const v of pts.values())s+=v.y;return s/pts.size};
-function place(a){const el=els.get(a.id);Object.assign(el.style,{left:a.x+'px',top:a.y+'px',width:a.w+'px',height:a.h+'px'});drawSel()}
+function place(a){keepOn(a);const el=els.get(a.id);Object.assign(el.style,{left:a.x+'px',top:a.y+'px',width:a.w+'px',height:a.h+'px'});drawSel()}
 touch.addEventListener('pointermove',e=>{
   if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pinch){if(pts.size<2)return;const {o,a}=pinch,k=dist()/pinch.d0,cx=o.x+o.w/2,cy=o.y+o.h/2;
@@ -711,13 +801,14 @@ touch.addEventListener('pointermove',e=>{
   if(!act.erase&&!raf)raf=requestAnimationFrame(()=>{raf=0;if(act?.s){drawSel();tctx.save();tctx.globalAlpha=act.l.opacity;paint(tctx,act.s);tctx.restore()}});
 });
 function end(e){
+  if(!pts.has(e.pointerId))return; // an ignored palm lifting
   pts.delete(e.pointerId);
   if(pinch){if(pts.size<2){pinch=null;persist(cur);fit();renderPanel()}return}
   if(pan){if(!pts.size)pan=null;return}
   chips.classList.remove('fade');
   if(!act)return;
   if(act.move||act.resize){persist(cur);fit();if(act.resize)renderPanel()}
-  else if(act.erase){if(!act.hit){hist.pop();undoState()}else persist(cur)}
+  else if(act.erase){if(!act.hit){forget();undoState()}else persist(cur)}
   else{act.l.strokes.push(act.s);const c=els.get(act.l.id);const x=c.getContext('2d');x.setTransform(SC,0,0,SC,0,0);paint(x,act.s);persist(cur);fit()}
   act=null;drawSel();
 }
@@ -738,21 +829,45 @@ $('dCol').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b
 drawUI();
 
 /* ---------- undo ---------- */
-function undoState(){const t=tab==='type';$('undo').disabled=!t&&!hist.length;$('redo').disabled=!t&&!fut.length}
+/* One Undo for everything: it takes back the most recent step, whether it was typing or drawing/layers,
+   whichever tab is open. Text steps use the browser's own undo; a run of typing ('T') is used up
+   when the browser has nothing more to undo in it. */
+function undoState(){$('undo').disabled=!order.length;$('redo').disabled=!redoOrder.length}
+let stepping=false;
+function textStep(cmd){
+  const before=ed.innerHTML,typing=tab==='type';
+  stepping=true;ed.focus();try{document.execCommand(cmd)}catch(e){}fixFonts();stepping=false;
+  if(!typing)ed.blur();
+  if(ed.innerHTML===before)return false;
+  syncText();return true;
+}
+// cmd 'undo': walk back through order, filling redoOrder; 'redo': the other way round
+function step(cmd){
+  const [from,to]=cmd==='undo'?[order,redoOrder]:[redoOrder,order];
+  while(from.length){
+    if(from.at(-1)==='L'){from.pop();cmd==='undo'?swap(hist,fut):swap(fut,hist);to.push('L');break}
+    if(textStep(cmd)){if(to.at(-1)!=='T')to.push('T');break}
+    from.pop(); // this run of typing has nothing left to undo/redo
+  }
+  undoState();
+}
 function swap(from,to){if(!from.length)return;to.push({layers:snapLayers(),active:cur.active});const h=from.pop(),names=new Map(cur.layers.map(l=>[l.id,l.name]));h.layers.forEach(l=>names.has(l.id)&&(l.name=names.get(l.id)));cur.layers=h.layers;cur.active=h.active;renderLayers();cur.layers.forEach(l=>l.type==='ink'&&paintLayer(l));persist(cur);fit();undoState()}
-$('undo').addEventListener('click',()=>{if(tab==='type'){ed.focus();document.execCommand('undo');syncText()}else swap(hist,fut)});
-$('redo').addEventListener('click',()=>{if(tab==='type'){ed.focus();document.execCommand('redo');syncText()}else swap(fut,hist)});
+$('undo').addEventListener('click',()=>step('undo'));
+$('redo').addEventListener('click',()=>step('redo'));
+// keep the text selection/caret when Undo/Redo is pressed while typing
+['undo','redo'].forEach(id=>$(id).addEventListener('pointerdown',e=>e.preventDefault()));
 
 /* ---------- delete ---------- */
 $('trash').addEventListener('click',()=>{$('dlg').hidden=false;$('dNo').focus()});
 $('dNo').addEventListener('click',()=>$('dlg').hidden=true);
-$('dYes').addEventListener('click',()=>{$('dlg').hidden=true;const id=cur.id;cur=null;removeMemo(id);$('vMemo').hidden=true;$('vList').hidden=false;renderList();toast('Memo deleted')});
+$('dYes').addEventListener('click',()=>{$('dlg').hidden=true;const id=cur.id;cur=null;removeMemo(id);$('vMemo').hidden=true;$('vList').hidden=false;renderList();toast('Memo deleted');
+  try{if(history.state?.memo)history.back()}catch(e){}}); // drop the memo's history step (popstate finds no open memo)
 
 /* ---------- export PNG ---------- */
 function paperPaint(x){
   x.fillStyle='#fff';x.fillRect(0,0,W,H);
-  if(cur.paper==='dots'){x.fillStyle='#b5c6b9';for(let yy=12;yy<H;yy+=24)for(let xx=12;xx<W;xx+=24){x.beginPath();x.arc(xx,yy,1.4,0,7);x.fill()}}
-  if(cur.paper==='grid'){x.fillStyle='#dde8df';for(let yy=0;yy<H;yy+=24)x.fillRect(0,yy,W,1);for(let xx=0;xx<W;xx+=24)x.fillRect(xx,0,1,H)}
+  if(cur.paper==='dots'){x.fillStyle='#cfdcd2';for(let yy=12;yy<H;yy+=24)for(let xx=12;xx<W;xx+=24){x.beginPath();x.arc(xx,yy,1,0,7);x.fill()}}
+  if(cur.paper==='grid'){x.fillStyle='#ebf1ec';for(let yy=0;yy<H;yy+=24)x.fillRect(0,yy,W,.6);for(let xx=0;xx<W;xx+=24)x.fillRect(xx,0,.6,H)}
 }
 function textPaint(x){
   const base=sheet.getBoundingClientRect(),r=document.createRange();
@@ -852,13 +967,16 @@ function updNote(){$('store').textContent='Stored only on this device · '+lastB
 
 /* ---------- misc ---------- */
 let tt;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2200)}
-addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('bdlg').hidden)$('bdlg').hidden=true;else if(!$('dlg').hidden)$('dlg').hidden=true;else if(!$('xdlg').hidden)$('xdlg').hidden=true;else if(cur&&document.activeElement!==ed)closeMemo()}});
-const flush=()=>{if(cur){syncText();clearTimeout(timers[cur.id]);tx('readwrite',s=>s.put(cur)).catch(()=>{})}};
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('bdlg').hidden)$('bdlg').hidden=true;else if(!$('dlg').hidden)$('dlg').hidden=true;else if(!$('xdlg').hidden)$('xdlg').hidden=true;else if(cur&&document.activeElement!==ed)leaveMemo()}});
+// going to the background: write anything waiting, without changing any date
+const flush=()=>{if(cur){syncText();flushSave(cur)}};
 addEventListener('pagehide',flush);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
 function snap(){window.claude?.hot?.snapshot?.(()=>({open:cur?.id||null,tab}))}
 
 async function boot(d){
+  // after a reload the page starts on the list, so forget a memo history step left from before
+  try{if(history.state?.memo)history.replaceState(null,'')}catch(e){}
   try{
     idb=await openDB();
     const list=await tx('readonly',s=>s.getAll());

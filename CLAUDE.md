@@ -74,6 +74,20 @@ Republish `src/index.html` there too if it should stay in step.
 - Backup is a JSON file `{app:'green-memo', version, memos:[…]}`, saved through the share sheet so it can go to Google Drive. Keep the `app` value: older backups use it.
 - Restore merges memos: the newer `updated` wins, and nothing is deleted.
 
+**Saving and dates**
+- `persist()` = a real change: stamps `updated`, then saves. `save()` = write only (e.g. the active layer changed).
+  Opening or closing a memo must never change `updated`: restore uses it to decide which copy is newer.
+
+**Input**
+- Android back: opening a memo pushes a history step; `popstate` closes the memo.
+- Apple Pencil: once a pen pointer is seen, fingers scroll instead of drawing, and touches while the pen is down are ignored (palm rejection).
+- One Undo/Redo across text and layers: `order` / `redoOrder` hold 'T' (a run of typing, browser undo) and 'L' (a layer snapshot in `hist`).
+
+**Memory**
+- `scaleFor()` lowers canvas sharpness on long pages with many ink layers, to stay under Safari's canvas limits.
+- Layer buttons use 96 px thumbnails (`thumbOf`), not the full picture. Opaque PNGs are stored as JPEG.
+- Fonts are cached in `mymemofonts-1`, which survives app updates.
+
 ## The user
 
 - An architect who works on Android and iPad.
