@@ -47,7 +47,10 @@ Republish `src/index.html` there too if it should stay in step.
           src?, x?, y?, w?, h?}]}
 ```
 
-- The text layer always has id `t`.
+- The first text layer always has id `t`; its text stays in `memo.html` (old format). Extra text layers
+  (＋ → Text layer, or Layers → Text layer) are full-page too and keep their text in `layer.html`.
+  `ed` = the element of the text layer being typed into (`setEd`), `memo.textActive` remembers it.
+  `memo.plain` / `chars` cover all text layers (`summarize`). Only layer `t` can't be deleted.
 - Layer order runs bottom → top.
 
 **Page geometry**
@@ -63,7 +66,9 @@ Republish `src/index.html` there too if it should stay in step.
 - **Type:** text formatting.
 - **Draw:** pen, marker, dashed, dotted and eraser. With a picture active, one finger moves it and two fingers pinch.
 - **Layers:** visibility, order, delete, rename, opacity and size, plus add ink or image and the paper choice.
-- Floating grey layer buttons sit under the ribbon: Text → Type tab, Ink → Draw, Picture → move/pinch, and ＋ adds a new ink layer.
+- Floating grey layer buttons sit under the ribbon, on the paper (the strip above the page is painted as the same paper,
+  no band). About 32 px tall. Text → Type tab, Ink → Draw, Picture → move/pinch. ＋ opens a menu: Ink layer / Text layer / Picture.
+- New memos start on dot paper.
 - Ribbons are compact (about 75% size).
 
 **Export**

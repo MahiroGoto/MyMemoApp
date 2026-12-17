@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyMemo">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="00b7226d">
+<meta name="app-version" content="876b5f13">
 <title>MyMemo</title>
 <meta name="claude:search" content="MyMemo, a soft green mobile memo app that keeps memos only on the phone. A list shows each memo's date, character count and title, with a round plus button. Inside a memo you type with per-character size and colour, draw with your finger in pen, marker, dashed or dotted lines, add photos you can drag and pinch to resize, stack everything in named layers, pick white, dot-grid or square-grid paper, export a PNG and back everything up to a file. Like a notes, sketchbook or layered drawing app.">
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
@@ -124,7 +124,7 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 #chips{position:absolute;top:8px;left:0;right:0;padding:0 8px;z-index:6;display:flex;gap:6px;overflow-x:auto;pointer-events:none;scrollbar-width:none;transition:opacity .2s}
 #chips::-webkit-scrollbar{display:none}
 #chips[hidden]{display:none}
-.padw.hc #pad{padding-top:56px}
+.padw.hc #pad{padding-top:46px}
 #chips.fade{opacity:.18}
 .lc{pointer-events:auto;flex:none;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 10px;border-radius:20px;background:rgba(78,88,82,.74);color:#fff;font-size:14px;font-weight:500;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 2px 8px #0003;max-width:170px}
 .lc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -138,11 +138,18 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 #chips.dragging .lc{transition:transform .15s}
 .lc.lift{transition:none!important;z-index:2;position:relative;box-shadow:0 0 0 2px #fff,0 8px 20px #0005;background:#2f6b45}
 .lc.add svg{width:20px;height:20px}
+/* layer buttons at ~80% size */
+#chips{gap:5px}
+.lc{height:32px;padding:0 11px 0 8px;border-radius:16px;font-size:12px;gap:5px;max-width:136px}
+.lc svg{width:13px;height:13px}
+.lc img{width:18px;height:18px;border-radius:4px}
+.lc.add{width:32px}
+.lc.add svg{width:16px;height:16px}
 #pad{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;background:#fff;--k:1;--top:0px}
 /* The strip above the page (room for the floating layer buttons) is drawn as the same paper,
    lined up with the page's own dots/grid, so the buttons float on one continuous sheet.
    --k = page scale (set in fit), --top = strip height. "local" makes it scroll with the page. */
-.padw.hc #pad{--top:56px}
+.padw.hc #pad{--top:46px}
 #pad.dots{background-image:radial-gradient(circle,#cfdcd2 calc(.9px*var(--k)),transparent calc(1.3px*var(--k)));background-size:calc(24px*var(--k)) calc(24px*var(--k));background-position:calc(-12px*var(--k)) calc(var(--top) - 12px*var(--k));background-attachment:local}
 #pad.grid{background-image:linear-gradient(#ebf1ec calc(.6px*var(--k)),transparent calc(.6px*var(--k))),linear-gradient(90deg,#ebf1ec calc(.6px*var(--k)),transparent calc(.6px*var(--k)));background-size:calc(24px*var(--k)) calc(24px*var(--k));background-position:0 var(--top);background-attachment:local}
 #wrap{position:relative;overflow:hidden}
@@ -150,12 +157,13 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 /* paper: kept faint so text and drawings stand out (same colours in paperPaint for PNG export) */
 #sheet.dots{background-image:radial-gradient(circle,#cfdcd2 .9px,transparent 1.3px);background-size:24px 24px;background-position:-12px -12px}
 #sheet.grid{background-image:linear-gradient(#ebf1ec .6px,transparent .6px),linear-gradient(90deg,#ebf1ec .6px,transparent .6px);background-size:24px 24px}
-#ed{position:absolute;left:0;top:0;width:100%;padding:18px 20px 40px;font-size:17px;line-height:1.6;color:#1f2a22;outline:none;white-space:pre-wrap;overflow-wrap:anywhere;font-family:"Zen Kaku Gothic New",system-ui,sans-serif}
-#ed:empty::before{content:attr(data-ph);color:#9aaa9f}
+/* text layers: each is a full-page editable; .act = the one you type into */
+.ed{position:absolute;left:0;top:0;width:100%;padding:18px 20px 40px;font-size:17px;line-height:1.6;color:#1f2a22;outline:none;white-space:pre-wrap;overflow-wrap:anywhere;font-family:"Zen Kaku Gothic New",system-ui,sans-serif}
+.ed.act:empty::before{content:attr(data-ph);color:#9aaa9f}
 #sheet canvas,#sheet img{position:absolute;left:0;top:0;pointer-events:none;-webkit-user-drag:none}
 #sheet #touch{z-index:1000;touch-action:none;pointer-events:auto}
 #sheet.m-type #touch{display:none}
-#sheet.m-draw #ed,#sheet.m-lay #ed{pointer-events:none;user-select:none;-webkit-user-select:none}
+#sheet.m-draw .ed,#sheet.m-lay .ed,#sheet.m-type .ed:not(.act){pointer-events:none;user-select:none;-webkit-user-select:none}
 #sheet.m-lay.noimg #touch{pointer-events:none}
 #sheet.m-type #touch{display:none}
 #sheet:not(.m-type){user-select:none;-webkit-user-select:none}
@@ -194,6 +202,12 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 #rLay .acts{gap:6px;margin-bottom:8px}
 #rLay .btn{height:33px;padding:0 12px;border-radius:9px;font-size:13px;gap:6px}
 #rLay .btn svg{width:15px;height:15px}
+/* ＋ menu on the layer bar */
+.addmenu{position:absolute;z-index:8;min-width:190px;padding:6px;border-radius:14px;background:var(--card);box-shadow:0 8px 28px #0004,0 0 0 1px var(--line)}
+.addmenu[hidden]{display:none}
+.addmenu button{display:flex;align-items:center;gap:12px;width:100%;height:46px;padding:0 12px;border-radius:10px;font-size:15px;text-align:start}
+.addmenu button:active{background:var(--green2)}
+.addmenu svg{width:20px;height:20px;color:var(--deep);flex:none}
 /* update bar */
 .updatebar{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 98px);z-index:30;min-height:48px;padding:12px 16px;border-radius:14px;background:var(--deep);color:var(--card);font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 6px 18px #1f332655}
 .updatebar svg{width:20px;height:20px;flex:none}
@@ -250,15 +264,17 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
     <div id="actCtl"></div>
     <div class="acts">
       <button class="btn" id="addInk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Ink layer</button>
+      <button class="btn" id="addText"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Text layer</button>
       <label class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>Image<input type="file" id="file" accept="image/*" hidden></label>
     </div>
     <div class="grp"><span class="lbl">Paper</span><span class="grp" id="paper"></span></div>
   </div>
 
   <div class="padw"><div id="chips" role="toolbar" aria-label="Layers" hidden></div>
+  <div class="addmenu" id="addMenu" role="menu" aria-label="Add a layer" hidden><button role="menuitem" data-new="ink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>Ink layer</button><button role="menuitem" data-new="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Text layer</button><button role="menuitem" data-new="image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>Picture</button></div>
   <div id="pad">
     <div id="wrap"><div id="sheet" class="m-type">
-      <div id="ed" contenteditable="true" data-ph="Start typing… select text to change its size or colour" spellcheck="true"></div>
+      <div id="ed" class="ed act" contenteditable="true" data-ph="Start typing… select text to change its size or colour" spellcheck="true"></div>
       <canvas id="touch"></canvas>
     </div></div>
   </div></div>
@@ -398,12 +414,38 @@ $('add').addEventListener('click',()=>{
   const ink={id:uid('l'),type:'ink',name:'Ink 1',visible:true,opacity:1,strokes:[]};
   const m={id:uid('m'),title:'',html:'',plain:'',chars:0,paper:'plain',created:Date.now(),updated:Date.now(),
     layers:[{id:'t',type:'text',name:'Text',visible:true,opacity:1},ink],active:ink.id};
+  m.paper='dots'; // new memos start on dot-grid paper
   memos[m.id]=m;persist(m,true);openMemo(m.id,true);
   navigator.storage?.persist?.().catch(()=>{});
 });
 
 /* ================= memo ================= */
-const sheet=$('sheet'),pad=$('pad'),ed=$('ed'),touch=$('touch'),tctx=touch.getContext('2d');
+const sheet=$('sheet'),pad=$('pad'),ed0=$('ed'),touch=$('touch'),tctx=touch.getContext('2d');
+/* Text layers. The first one (id 't') keeps its text in memo.html, as before; extra ones keep it in layer.html.
+   `ed` is the element of the text layer being typed into. */
+let ed=ed0;
+const textLayers=()=>cur?cur.layers.filter(l=>l.type==='text'):[];
+const textOf=el=>el?(el.style.display==='none'?el.textContent:el.innerText):'';
+function curText(){
+  const a=activeLayer();if(a?.type==='text')return a.id;
+  if(cur.layers.some(l=>l.id===cur.textActive&&l.type==='text'))return cur.textActive;
+  return textLayers()[0]?.id||'t';
+}
+function setEd(id){
+  const el=els.get(id);if(!el)return;
+  if(ed!==el){if(document.activeElement===ed)ed.blur();range=null}
+  ed=el;cur.textActive=id;
+  for(const l of textLayers())els.get(l.id)?.classList.toggle('act',l.id===id);
+}
+function makeEd(l){
+  const d=document.createElement('div');d.className='ed';d.contentEditable='true';d.spellcheck=true;d.dataset.ph='';
+  d.innerHTML=clean(l.html||'');l.html=d.innerHTML;return d;
+}
+// recount the memo's searchable text and characters across all text layers (bottom → top)
+function summarize(){
+  cur.plain=textLayers().map(l=>textOf(els.get(l.id))).filter(t=>t.trim()).join('\n').replace(/\n{3,}/g,'\n\n');
+  cur.chars=[...cur.plain.replace(/\s*\n\s*/g,'')].length;
+}
 const LW=400;// logical page width, same on every device
 const els=new Map();let W=LW,H=0,K=1,SC=DPR,PW=0,hist=[],fut=[];
 // one undo order across text and layers: 'T' = a run of typing, 'L' = one layer/drawing step
@@ -412,18 +454,18 @@ let order=[],redoOrder=[];
 function openMemo(id,fresh){
   cur=memos[id];if(!cur)return;
   hist=[];fut=[];
-  for(const [k,el] of els)if(el!==ed)dropEl(el);
-  els.clear();els.set('t',ed);
+  for(const [k,el] of els)if(el!==ed0)dropEl(el);
+  els.clear();els.set('t',ed0);ed=ed0;range=null;
   $('title').value=cur.title||'';
-  ed.innerHTML=clean(cur.html);
-  cur.html=ed.innerHTML; // the browser's form of the same text, so opening alone never counts as a change
+  ed0.innerHTML=clean(cur.html);
+  cur.html=ed0.innerHTML; // the browser's form of the same text, so opening alone never counts as a change
   order=[];redoOrder=[];
   $('vList').hidden=true;$('vMemo').hidden=false;
   // a history step, so the Android back gesture returns to the list instead of closing the app
   try{if(!history.state?.memo)history.pushState({memo:1},'')}catch(e){}
   H=0;PW=0;pad.scrollTop=0;
   setPaper(cur.paper||'plain',true);
-  renderLayers();
+  renderLayers();setEd(curText());
   setTab(fresh?'type':(tab||'type'));
   requestAnimationFrame(()=>{fit();if(fresh)ed.focus()});
   snap();
@@ -448,6 +490,7 @@ function setTab(t){
   document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
   $('rType').hidden=t!=='type';$('rDraw').hidden=t!=='draw';$('rLay').hidden=t!=='lay';
   if(t!=='type')ed.blur();
+  if(t==='type'&&cur){const id=curText();cur.active=id;const l=cur.layers.find(x=>x.id===id);if(l&&!l.visible){l.visible=true;renderLayers()}setEd(id)}
   if(t==='draw'&&activeLayer()?.type!=='image')ensureInk();
   modeClass();renderPanel();renderChips();drawSel();undoState();snap();
 }
@@ -503,22 +546,26 @@ document.addEventListener('selectionchange',()=>{
 });
 function syncText(){
   if(!cur)return;
-  const html=ed.innerHTML;
-  if(html!==cur.html){ // only a real change updates the memo's date
-    cur.html=html;cur.plain=ed.innerText.replace(/\n{3,}/g,'\n\n');
-    cur.chars=[...cur.plain.replace(/\s*\n\s*/g,'')].length;
-    persist(cur);
+  let changed=false;
+  for(const l of textLayers()){
+    const el=els.get(l.id);if(!el)continue;const h=el.innerHTML;
+    if(l.id==='t'){if(h!==cur.html){cur.html=h;changed=true}}else if(h!==l.html){l.html=h;changed=true}
   }
+  if(changed){summarize();persist(cur)} // only a real change updates the memo's date
   fit();
 }
-ed.addEventListener('input',()=>{fixFonts();syncText();noteText()});
-ed.addEventListener('paste',e=>{
+let fadeT;
+sheet.addEventListener('input',e=>{if(!e.target.closest?.('.ed'))return;fixFonts();syncText();noteText();
+  chips.classList.add('fade');clearTimeout(fadeT);fadeT=setTimeout(()=>chips.classList.remove('fade'),1500)});
+sheet.addEventListener('paste',e=>{if(!e.target.closest?.('.ed'))return;
   const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));
   e.preventDefault();
   if(f)return addImage(f);
   const t=e.clipboardData?.getData('text/plain');if(t)document.execCommand('insertText',false,t);
 });
-ed.addEventListener('drop',e=>{const f=[...(e.dataTransfer?.files||[])].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();addImage(f)}});
+sheet.addEventListener('drop',e=>{if(!e.target.closest?.('.ed'))return;const f=[...(e.dataTransfer?.files||[])].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();addImage(f)}});
+// put the caret at the end of the text layer being typed into
+function caretEnd(){ed.focus();const r=document.createRange();r.selectNodeContents(ed);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r)}
 // tapping below the text puts the caret at the end
 sheet.addEventListener('pointerdown',e=>{
   if(tab!=='type'||e.target!==sheet)return;
@@ -539,7 +586,7 @@ function remember(){
 function forget(){const h=hist.pop();const i=order.lastIndexOf('L');if(i>=0)order.splice(i,1);return h}
 // typing or formatting: one 'T' entry per run of text edits
 function noteText(){if(stepping)return;if(order.at(-1)!=='T')order.push('T');redoOrder=redoOrder.filter(k=>k!=='T');undoState()}
-function nextName(type){const base=type==='ink'?'Ink':'Picture';let n=0;cur.layers.forEach(l=>{const m=l.name.match(new RegExp('^'+base+' (\\d+)$'));if(m)n=Math.max(n,+m[1])});return base+' '+(n+1)}
+function nextName(type){const base=type==='ink'?'Ink':type==='text'?'Text':'Picture';let n=type==="text"?1:0;/* the first text layer is just "Text" */cur.layers.forEach(l=>{const m=l.name.match(new RegExp('^'+base+' (\\d+)$'));if(m)n=Math.max(n,+m[1])});return base+' '+(n+1)}
 function addLayer(l,above=cur.active){const i=idx(above);cur.layers.splice(i<0?cur.layers.length:i+1,0,l);cur.active=l.id}
 function ensureInk(){
   const a=activeLayer();if(a?.type==='ink'){if(!a.visible){a.visible=true;renderLayers()}return a}
@@ -568,7 +615,7 @@ function renderLayers(){
   cur.layers.forEach((l,i)=>{
     let el=els.get(l.id);
     if(!el){
-      el=l.type==='image'?Object.assign(new Image(),{src:l.src,draggable:false,alt:''}):document.createElement('canvas');
+      el=l.type==='image'?Object.assign(new Image(),{src:l.src,draggable:false,alt:''}):l.type==='text'?makeEd(l):document.createElement('canvas');
       if(l.type==='image')el.onload=()=>{if(cur?.layers.includes(l)){renderChips();renderPanel()}};
       els.set(l.id,el);sheet.insertBefore(el,touch);
       if(l.type==='ink'){newInk=true;sizeCanvas(el),paintLayer(l)}
@@ -581,12 +628,13 @@ function renderLayers(){
   for(const [k,el] of els)if(!seen.has(k)){if(el.tagName==='CANVAS')gone=true;dropEl(el);els.delete(k)}
   // the number of ink canvases changed: check the sharpness still fits in memory
   if((newInk||gone)&&H&&Math.abs(scaleFor()-SC)>.01){PW=0;fit()}
+  if(!ed.isConnected)setEd(curText()); // the text layer being typed into was removed (delete / undo)
   modeClass();if(tab==='lay')renderPanel();renderChips();drawSel();
 }
 const chips=$('chips');
 function renderChips(){
   const hc=!!cur&&tab!=='lay';chips.hidden=!hc;chips.parentElement.classList.toggle('hc',hc);if(!hc)return;
-  const on=l=>tab==='type'?l.type==='text':l.id===cur.active;
+  const on=l=>l.id===cur.active;
   chips.innerHTML=cur.layers.slice().reverse().map(l=>`<button class="lc${on(l)?' on':''}${l.visible?'':' off'}" data-id="${esc(l.id)}" aria-pressed="${on(l)}" title="${esc(l.name)}">${l.type==='image'?`<img src="${thumbOf(l)}" alt="">`:IC[l.type]}<span>${esc(l.name)}</span></button>`).join('')
     +`<button class="lc add" data-add="1" aria-label="New ink layer" title="New ink layer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`;
   chips.querySelector('.on')?.scrollIntoView?.({block:'nearest',inline:'nearest'});
@@ -606,7 +654,7 @@ function liftChip(pid){
   if(!lp||lp.drag)return;
   const items=[...chips.querySelectorAll('.lc:not(.add)')];
   lp.items=items;lp.from=lp.to=items.indexOf(lp.b);
-  lp.w=lp.b.getBoundingClientRect().width+6; // button width + gap
+  lp.w=lp.b.getBoundingClientRect().width+5; // button width + gap
   lp.sl0=chips.scrollLeft;
   // resting centres, measured once (the buttons animate while sliding aside, so don't measure them later)
   lp.cs=items.map(it=>{const r=it.getBoundingClientRect();return r.left+r.width/2});
@@ -658,19 +706,15 @@ chips.addEventListener('click',e=>{
 },true);
 chips.addEventListener('click',e=>{
   const b=e.target.closest('.lc');if(!b||!cur)return;
-  if(b.dataset.add){
-    remember();const l={id:uid('l'),type:'ink',name:nextName('ink'),visible:true,opacity:1,strokes:[]};addLayer(l);
-    renderLayers();persist(cur);if(tab!=='draw')setTab('draw');toast(`Added “${l.name}”`);return;
-  }
+  if(b.dataset.add){$('addMenu').hidden?openAddMenu(b):closeAddMenu();return}
   const l=cur.layers.find(x=>x.id===b.dataset.id);if(!l)return;
   const wasHidden=!l.visible;cur.active=l.id;l.visible=true;wasHidden?persist(cur):save(cur);
   const want=l.type==='text'?'type':'draw';
   renderLayers();
   if(tab!==want)setTab(want);
-  if(l.type==='text')ed.focus();
+  if(l.type==='text'){setEd(l.id);caretEnd()}
   if(l.type==='image')toast('Drag to move · pinch to resize');
 });
-let fadeT;ed.addEventListener('input',()=>{chips.classList.add('fade');clearTimeout(fadeT);fadeT=setTimeout(()=>chips.classList.remove('fade'),1500)});
 function renderPanel(){
   if(tab!=='lay'||!cur)return;
   const a=activeLayer();
@@ -679,7 +723,7 @@ function renderPanel(){
     <button class="pick" data-a="pick"><span class="ico">${l.type==='image'?`<img src="${thumbOf(l)}" alt="">`:IC[l.type]}</span><span class="nm">${esc(l.name)}</span></button>
     <button class="ib" data-a="up" aria-label="Move up" ${i===cur.layers.length-1?'disabled':''}>${IC.up}</button>
     <button class="ib" data-a="dn" aria-label="Move down" ${i===0?'disabled':''}>${IC.dn}</button>
-    ${l.type==='text'?'<span class="ib"></span>':`<button class="ib" data-a="del" aria-label="Delete ${esc(l.name)}">${IC.del}</button>`}</li>`).join('');
+    ${l.id==='t'?'<span class="ib"></span>':`<button class="ib" data-a="del" aria-label="Delete ${esc(l.name)}">${IC.del}</button>`}</li>`).join('');
   $('actCtl').innerHTML=a?`<div class="ctl"><label for="lname">Name</label><input id="lname" maxlength="40" value="${esc(a.name)}" autocomplete="off" enterkeyhint="done"><span></span></div>
     <p class="hint">${a.type==='image'?'Drag the picture to move it · pinch with two fingers or drag the round corner handle to resize.':a.type==='ink'?'Switch to Draw to sketch on this layer.':'Text sits on this layer; switch to Type to edit it.'}</p>
     <div class="ctl"><label for="op">Opacity</label><input type="range" id="op" min="5" max="100" value="${Math.round(a.opacity*100)}"><output>${Math.round(a.opacity*100)}%</output>
@@ -694,9 +738,9 @@ $('lays').addEventListener('click',e=>{
     if(a==='vis')l.visible=!l.visible;
     if(a==='up'&&i<cur.layers.length-1)[cur.layers[i],cur.layers[i+1]]=[cur.layers[i+1],cur.layers[i]];
     if(a==='dn'&&i>0)[cur.layers[i],cur.layers[i-1]]=[cur.layers[i-1],cur.layers[i]];
-    if(a==='del'){cur.layers.splice(i,1);if(cur.active===id)cur.active=cur.layers[Math.max(0,i-1)].id;toast(`“${l.name}” deleted · undo to bring it back`)}
+    if(a==='del'){cur.layers.splice(i,1);if(cur.active===id)cur.active=cur.layers[Math.max(0,i-1)].id;if(ed===els.get(id))setEd('t');toast(`“${l.name}” deleted · undo to bring it back`)}
   }
-  renderLayers();a==='pick'?save(cur):persist(cur);fit();
+  renderLayers();if(a==='pick'){if(l.type==='text')setEd(id);save(cur)}else{summarize();persist(cur)}fit();
 });
 $('actCtl').addEventListener('pointerdown',e=>{if(e.target.type==='range')remember()});
 $('actCtl').addEventListener('input',e=>{
@@ -709,7 +753,39 @@ $('actCtl').addEventListener('input',e=>{
 $('actCtl').addEventListener('change',e=>{if(e.target.id==='lname'){const a=activeLayer();if(a&&!e.target.value.trim())e.target.value=a.name;renderPanel()}else fit()});
 $('actCtl').addEventListener('keydown',e=>{if(e.target.id==='lname'&&e.key==='Enter')e.target.blur()});
 $('lays').addEventListener('dblclick',e=>{if(e.target.closest('.pick')){const n=$('lname');n?.focus();n?.select()}});
-$('addInk').addEventListener('click',()=>{remember();const l={id:uid('l'),type:'ink',name:nextName('ink'),visible:true,opacity:1,strokes:[]};addLayer(l);renderLayers();persist(cur);toast(`Added “${l.name}” · switch to Draw to sketch`)});
+/* ---- ＋ menu: new ink layer, new text layer, or a picture ---- */
+const addMenu=$('addMenu');
+function openAddMenu(btn){
+  const pr=chips.parentElement.getBoundingClientRect(),br=btn.getBoundingClientRect();
+  addMenu.hidden=false;
+  const w=addMenu.offsetWidth;
+  addMenu.style.left=Math.max(8,Math.min(pr.width-w-8,br.right-pr.left-w))+'px';
+  addMenu.style.top=(br.bottom-pr.top+6)+'px';
+}
+function closeAddMenu(){addMenu.hidden=true}
+// a tap anywhere else closes it
+document.addEventListener('pointerdown',e=>{if(!addMenu.hidden&&!e.target.closest('#addMenu,.lc.add'))closeAddMenu()},true);
+addMenu.addEventListener('pointerdown',e=>e.preventDefault()); // keep the keyboard/caret where it is
+addMenu.addEventListener('click',e=>{
+  const b=e.target.closest('[data-new]');if(!b||!cur)return;closeAddMenu();
+  const k=b.dataset.new;
+  if(k==='ink')addInkLayer(true);
+  if(k==='text')addTextLayer();
+  if(k==='image')$('file').click(); // the photo picker (same as Layers → Image)
+});
+function addInkLayer(go){
+  remember();const l={id:uid('l'),type:'ink',name:nextName('ink'),visible:true,opacity:1,strokes:[]};addLayer(l);
+  renderLayers();persist(cur);
+  if(go){if(tab!=='draw')setTab('draw');toast(`Added “${l.name}”`)}else toast(`Added “${l.name}” · switch to Draw to sketch`);
+}
+function addTextLayer(){
+  remember();const l={id:uid('l'),type:'text',name:nextName('text'),visible:true,opacity:1,html:''};addLayer(l);
+  renderLayers();persist(cur);
+  setTab('type');setEd(l.id);ed.focus();
+  toast(`Typing on “${l.name}”`);
+}
+$('addText').addEventListener('click',addTextLayer);
+$('addInk').addEventListener('click',()=>addInkLayer(false));
 $('file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)addImage(f)});
 $('paper').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b){setPaper(b.dataset.p);renderPanel()}});
 function setPaper(p,quiet){cur.paper=p;modeClass();if(!quiet)persist(cur)}
@@ -730,7 +806,7 @@ async function addImage(file){
     const src=/png|gif|webp/.test(file.type)&&hasAlpha(c)?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.86);
     remember();
     const w=Math.min(W*.86,c.width/DPR),h=w*c.height/c.width;
-    const l={id:uid('l'),type:'image',name:nextName('image'),visible:true,opacity:1,src,x:(W-w)/2,y:Math.max(Math.max(0,pad.scrollTop-56)/K+20,Math.min(ed.offsetHeight-20,(pad.scrollTop+pad.clientHeight*.4)/K)),w,h};
+    const l={id:uid('l'),type:'image',name:nextName('image'),visible:true,opacity:1,src,x:(W-w)/2,y:Math.max(Math.max(0,pad.scrollTop-46)/K+20,Math.min(ed.offsetHeight-20,(pad.scrollTop+pad.clientHeight*.4)/K)),w,h};
     addLayer(l,cur.layers.at(-1).id);
     renderLayers();persist(cur,true);fit();setTab('lay');
     toast('Picture added · drag to place it, then Draw on top');
@@ -739,8 +815,9 @@ async function addImage(file){
 
 /* ---------- sizing ---------- */
 function contentBottom(){
-  let b=ed.offsetHeight;
+  let b=0;
   for(const l of cur.layers){
+    if(l.type==='text'&&l.visible)b=Math.max(b,els.get(l.id)?.offsetHeight||0);
     if(l.type==='image'&&l.visible)b=Math.max(b,l.y+l.h);
     if(l.strokes)for(const s of l.strokes)for(let i=1;i<s.p.length;i+=2)if(s.p[i]>b)b=s.p[i];
   }
@@ -944,10 +1021,11 @@ drawUI();
 function undoState(){$('undo').disabled=!order.length;$('redo').disabled=!redoOrder.length}
 let stepping=false;
 function textStep(cmd){
-  const before=ed.innerHTML,typing=tab==='type';
+  const allText=()=>textLayers().map(l=>els.get(l.id)?.innerHTML).join('\u0000');
+  const before=allText(),typing=tab==='type';
   stepping=true;ed.focus();try{document.execCommand(cmd)}catch(e){}fixFonts();stepping=false;
   if(!typing)ed.blur();
-  if(ed.innerHTML===before)return false;
+  if(allText()===before)return false;
   syncText();return true;
 }
 // cmd 'undo': walk back through order, filling redoOrder; 'redo': the other way round
@@ -960,7 +1038,7 @@ function step(cmd){
   }
   undoState();
 }
-function swap(from,to){if(!from.length)return;to.push({layers:snapLayers(),active:cur.active});const h=from.pop(),names=new Map(cur.layers.map(l=>[l.id,l.name]));h.layers.forEach(l=>names.has(l.id)&&(l.name=names.get(l.id)));cur.layers=h.layers;cur.active=h.active;renderLayers();cur.layers.forEach(l=>l.type==='ink'&&paintLayer(l));persist(cur);fit();undoState()}
+function swap(from,to){if(!from.length)return;to.push({layers:snapLayers(),active:cur.active});const h=from.pop(),names=new Map(cur.layers.map(l=>[l.id,l.name]));h.layers.forEach(l=>names.has(l.id)&&(l.name=names.get(l.id)));cur.layers=h.layers;cur.active=h.active;renderLayers();cur.layers.forEach(l=>l.type==='ink'&&paintLayer(l));summarize();persist(cur);fit();undoState()}
 $('undo').addEventListener('click',()=>step('undo'));
 $('redo').addEventListener('click',()=>step('redo'));
 // keep the text selection/caret when Undo/Redo is pressed while typing
@@ -978,7 +1056,7 @@ function paperPaint(x){
   if(cur.paper==='dots'){x.fillStyle='#cfdcd2';for(let yy=12;yy<H;yy+=24)for(let xx=12;xx<W;xx+=24){x.beginPath();x.arc(xx,yy,1,0,7);x.fill()}}
   if(cur.paper==='grid'){x.fillStyle='#ebf1ec';for(let yy=0;yy<H;yy+=24)x.fillRect(0,yy,W,.6);for(let xx=0;xx<W;xx+=24)x.fillRect(xx,0,.6,H)}
 }
-function textPaint(x){
+function textPaint(x,ed){
   const base=sheet.getBoundingClientRect(),r=document.createRange();
   const tw=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT);let n;
   x.textBaseline='middle';
@@ -1018,7 +1096,7 @@ $('exp').addEventListener('click',async()=>{
     // ink is drawn on its own canvas first, so overlapping pieces of a Pencil line don't darken at layer opacity < 100%
     if(l.type==='ink'){const o=document.createElement('canvas');o.width=c.width;o.height=c.height;const ox=o.getContext('2d');ox.scale(sc,sc);
       for(const s of l.strokes)paint(ox,s);x.drawImage(o,0,0,W,H);o.width=0}
-    if(l.type==='text')textPaint(x);
+    if(l.type==='text')textPaint(x,els.get(l.id));
     x.restore();
   }
   H=saveH;
@@ -1061,7 +1139,8 @@ $('bkFile').addEventListener('change',async e=>{
   for(const m of data.memos){
     if(!m||typeof m.id!=='string'||!Array.isArray(m.layers))continue;
     m.layers=m.layers.filter(l=>l&&['text','ink','image'].includes(l.type)&&(l.type!=='image'||/^data:image\/(png|jpe?g|gif|webp);base64,/.test(l.src||'')));
-    if(!m.layers.some(l=>l.type==='text'))m.layers.unshift({id:'t',type:'text',name:'Text',visible:true,opacity:1});
+    if(!m.layers.some(l=>l.id==='t'))m.layers.unshift({id:'t',type:'text',name:'Text',visible:true,opacity:1});
+    m.layers.forEach(l=>{if(l.type==='text'&&l.id!=='t')l.html=clean(String(l.html||''))});
     m.layers.forEach(l=>{l.name=String(l.name||l.type).slice(0,40);l.opacity=Math.min(1,Math.max(.05,+l.opacity||1));l.visible=l.visible!==false;if(l.type==='ink'&&!Array.isArray(l.strokes))l.strokes=[]});
     if(!m.layers.some(l=>l.id===m.active))m.active=m.layers.at(-1).id;
     m.html=clean(m.html);m.title=String(m.title||'');m.plain=String(m.plain||'');m.chars=+m.chars||0;
@@ -1078,7 +1157,7 @@ function updNote(){$('store').textContent='Stored only on this device · '+lastB
 
 /* ---------- misc ---------- */
 let tt;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2200)}
-addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('bdlg').hidden)$('bdlg').hidden=true;else if(!$('dlg').hidden)$('dlg').hidden=true;else if(!$('xdlg').hidden)$('xdlg').hidden=true;else if(cur&&document.activeElement!==ed)leaveMemo()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('bdlg').hidden)$('bdlg').hidden=true;else if(!$('dlg').hidden)$('dlg').hidden=true;else if(!$('xdlg').hidden)$('xdlg').hidden=true;else if(!$('addMenu').hidden)closeAddMenu();else if(cur&&!document.activeElement?.closest?.('.ed'))leaveMemo()}});
 // going to the background: write anything waiting, without changing any date
 const flush=()=>{if(cur){syncText();flushSave(cur)}};
 addEventListener('pagehide',flush);
