@@ -1,6 +1,6 @@
 // MyMemo service worker: keeps the app working offline.
 // VERSION changes automatically on every build, so phones always see an update.
-const VERSION='mymemo-451fd0da';
+const VERSION='mymemo-429fc7ab';
 const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{
   // cache:'reload' skips the browser's HTTP cache, so an update never stores stale copies
@@ -15,6 +15,8 @@ const FONTS='mymemofonts-1';
 self.addEventListener('fetch',e=>{
   const r=e.request;if(r.method!=='GET')return;
   const u=new URL(r.url),font=/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
+  // only the app's own files and fonts; Google Drive and sign-in calls always go to the network
+  if(!font&&u.origin!==location.origin)return;
   // app files ignore ?query; font URLs differ only by their query, so they must match exactly
   e.respondWith(caches.match(r,{ignoreSearch:!font}).then(hit=>hit||fetch(r).then(res=>{
     if(res.ok&&font){const cp=res.clone();caches.open(FONTS).then(c=>c.put(r,cp))}

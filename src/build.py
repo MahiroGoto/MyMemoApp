@@ -4,6 +4,9 @@ import json, os, hashlib
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 src = open('src/index.html', encoding='utf-8').read()
+# Google Drive sync code lives in its own files (tested with Node) and is inlined into the one page
+sync = ''.join(open('src/'+f, encoding='utf-8').read() for f in ['sync-core.js', 'sync-drive.js', 'sync-engine.js'])
+src = src.replace('<!--SYNC-->', '<script>\n' + sync + '</script>')
 head = '''<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -59,6 +62,8 @@ const FONTS='mymemofonts-1';
 self.addEventListener('fetch',e=>{
   const r=e.request;if(r.method!=='GET')return;
   const u=new URL(r.url),font=/^fonts\\.(googleapis|gstatic)\\.com$/.test(u.hostname);
+  // only the app's own files and fonts; Google Drive and sign-in calls always go to the network
+  if(!font&&u.origin!==location.origin)return;
   // app files ignore ?query; font URLs differ only by their query, so they must match exactly
   e.respondWith(caches.match(r,{ignoreSearch:!font}).then(hit=>hit||fetch(r).then(res=>{
     if(res.ok&&font){const cp=res.clone();caches.open(FONTS).then(c=>c.put(r,cp))}

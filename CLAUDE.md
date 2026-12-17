@@ -26,7 +26,8 @@ GitHub Pages serves the repository root of `main`.
 
 The same page also runs as a Claude artifact ("MyMemo",
 https://claude.ai/artifact/4pA1Vkqaud6vPpPfKxoLh3), slug `1ee0ecc5-4327-4bdc-887c-b8ed9ecc051e`.
-Republish `src/index.html` there too if it should stay in step.
+Republish `desktop/www/index.html` there (after `src/build.py`): since the Drive sync, `src/index.html` alone lacks the inlined
+`src/sync-core.js` / `src/sync-drive.js` (the `<!--SYNC-->` marker).
 - The `<!--PWA-->` marker in the source is where the build inserts the manifest, icon and version tags. In the artifact it stays an empty comment.
 - Service-worker code only runs outside Claude: it checks `!window.claude`.
 - Inside Claude, PNG and backup saving use the artifact `downloads` capability.
@@ -34,7 +35,8 @@ Republish `src/index.html` there too if it should stay in step.
 ## How the app works (key decisions)
 
 **Storage**
-- Memos are stored on the device only, in IndexedDB: database `greenmemo`, store `memos`. Nothing goes to a server.
+- Memos are stored on the device, in IndexedDB: database `greenmemo` (version 2), store `memos`; store `sync` keeps
+  each memo's Drive file id / revision. Nothing goes to a server unless Drive sync is on.
 - Keep these names; they are the user's data.
 - Older data under localStorage `greenmemo.v1` is migrated on load.
 
@@ -100,6 +102,25 @@ Republish `src/index.html` there too if it should stay in step.
 - `scaleFor()` lowers canvas sharpness on long pages with many ink layers, to stay under Safari's canvas limits.
 - Layer buttons use 96 px thumbnails (`thumbOf`), not the full picture. Opaque PNGs are stored as JPEG.
 - Fonts are cached in `mymemofonts-1`, which survives app updates.
+
+## Drive sync (web version, since 17 Dec 2026)
+
+Design: `docs/superpowers/specs/2026-12-17-drive-sync-design.md`; plan: `docs/superpowers/plans/2026-12-17-drive-sync.md`.
+- Code: `src/sync-core.js` (pure rules), `src/sync-drive.js` (Drive API v3 + sign-in), `src/sync-engine.js` (pull → push loop,
+  storage passed in). `build.py` inlines all three at `<!--SYNC-->`. Tests in `tests/` (`node --test tests/`, 58).
+- Google Cloud project "MyMemo" (sofarch account), Web OAuth client
+  `943157608750-fshfk5rd995ug57p6pia2355h873ef15.apps.googleusercontent.com` (public), scope `drive.file`. Redirect URIs:
+  `https://mahirogoto.github.io/MyMemoApp/` and `http://localhost:8766/` (add any new origin there AND in the helper).
+- Helper: Cloudflare Worker `mymemo-sync-helper` at https://mymemo-sync-helper.mahirogoto.workers.dev (account
+  mahirogoto@sofarch.net), code `sync-helper/worker.mjs`. It holds `GOOGLE_CLIENT_SECRET` (set by the user with
+  `npx wrangler secret put`; never in the repo). Deploy: `cd sync-helper; npx wrangler deploy` (node env on PATH).
+- Drive: folder `MyMemo sync`, one `<memoId>.json` per memo (appProperties memoId / deleted). Deletes leave a small
+  tombstone file. Revision = Drive `version`. Push 2 s after an edit, poll 15 s while visible, backoff 15/60/300 s.
+- Conflicts: both kept, the older becomes "<title or first line> (conflict copy)"; edits beat deletes. Before comparing,
+  the local copy is tidied with `cleanMemo` like the one from Drive (otherwise identical memos looked different).
+- Tokens: localStorage `greenmemo.syncAuth`; sign-in in progress: localStorage `mymemo.oauth`; settings `greenmemo.sync`.
+- Off in the Android / Windows apps and the artifact (`NATIVE` / `DESKTOP` / `window.claude`). Phase 2: sign-in through
+  the system browser there.
 
 ## The user
 

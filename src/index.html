@@ -210,6 +210,29 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 .updatebar svg{width:20px;height:20px;flex:none}
 .updatebar[hidden]{display:none}
 #appVer{font-size:12px;color:var(--mute);margin:-6px 0 14px}
+/* Google Drive sync: switch in the backup dialog, state dot on the cloud button and beside the memo title */
+#syncBox{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 16px}
+#syncBox .srow{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:500}
+#syncBox p{margin:6px 0 0;font-size:13px}
+#syncBox nav{margin-top:10px}
+#syncBox [hidden]{display:none}
+.tgl{position:relative;width:46px;height:28px;flex:none}
+.tgl input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.tgl span{position:absolute;inset:0;border-radius:14px;background:var(--line);transition:.2s;pointer-events:none}
+.tgl span::after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:var(--card);box-shadow:var(--sh);transition:.2s}
+.tgl input:checked+span{background:var(--deep)}
+.tgl input:checked+span::after{transform:translateX(18px)}
+.tgl input:focus-visible+span{outline:2px solid var(--deep);outline-offset:2px}
+.sdot{width:9px;height:9px;border-radius:50%;display:none;flex:none;pointer-events:none}
+.sdot[data-s]{display:block}
+.sdot[data-s=ok]{background:#5fb57a}
+.sdot[data-s=busy]{background:var(--deep);animation:spulse 1s ease-in-out infinite}
+.sdot[data-s=offline]{background:#9aa59d}
+.sdot[data-s=auth]{background:var(--accent)}
+@keyframes spulse{50%{opacity:.25}}
+#bk{position:relative}
+#bk .sdot{position:absolute;right:5px;top:6px}
+#sdotM{margin:0 4px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -218,7 +241,7 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 
 <section class="view" id="vList">
   <header class="top">
-    <div class="hrow"><div class="brand"><h1>MyMemo</h1><p id="sum">Type, draw and paste pictures</p></div><button class="ib" id="bk" aria-label="Backup and restore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a5 5 0 01-.6-9.96A6 6 0 0118 9a4 4 0 01-1 9"/><path d="M12 12v8M9 15l3-3 3 3"/></svg></button></div>
+    <div class="hrow"><div class="brand"><h1>MyMemo</h1><p id="sum">Type, draw and paste pictures</p></div><button class="ib" id="bk" aria-label="Backup and restore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a5 5 0 01-.6-9.96A6 6 0 0118 9a4 4 0 01-1 9"/><path d="M12 12v8M9 15l3-3 3 3"/></svg><i class="sdot" id="sdotL"></i></button></div>
     <input class="search" id="q" type="search" placeholder="Search memos" aria-label="Search memos" autocomplete="off">
   </header>
   <ul id="list"></ul>
@@ -229,7 +252,7 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 <section class="view" id="vMemo" hidden>
   <div class="bar">
     <button class="ib" id="back" aria-label="Back to list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <input id="title" placeholder="Title" aria-label="Memo title" autocomplete="off">
+    <input id="title" placeholder="Title" aria-label="Memo title" autocomplete="off"><i class="sdot" id="sdotM"></i>
     <button class="ib" id="undo" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
     <button class="ib" id="redo" aria-label="Redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
     <button class="ib" id="exp" aria-label="Export as PNG"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></button>
@@ -283,6 +306,11 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 
 <div class="dlg" id="bdlg" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="bh">
   <h2 id="bh">Backup &amp; restore</h2>
+  <section id="syncBox" hidden>
+    <div class="srow"><label for="syncOn">Sync with Google Drive</label><span class="tgl"><input type="checkbox" id="syncOn" role="switch"><span></span></span></div>
+    <p id="syncInfo">Keeps your memos the same on every device where you turn this on.</p>
+    <nav id="syncAct" hidden><button class="btn" id="syncNow">Sync now</button></nav>
+  </section>
   <p><span id="bkCount">0 memos</span> on this device · <span id="bkWhen"></span></p>
   <p>Back up saves every memo, with its pictures and layers, as one file. Choose <b>Drive</b> in the share sheet to keep it in Google Drive. To restore or move memos to another device, pick that file; newer memos win and nothing is deleted.</p>
   <p id="appVer"></p>
@@ -300,6 +328,7 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 <div class="toast" id="toast" role="status"></div>
 </div>
 
+<!--SYNC-->
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -335,12 +364,13 @@ const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 /* ================= local storage (IndexedDB) ================= */
 let idb=null;
 function openDB(){return new Promise((res,rej)=>{
-  const r=indexedDB.open('greenmemo',1);
-  r.onupgradeneeded=()=>r.result.createObjectStore('memos',{keyPath:'id'});
+  // v2 adds the 'sync' store (what this device last sent to / took from Google Drive, per memo)
+  const r=indexedDB.open('greenmemo',2);
+  r.onupgradeneeded=()=>{for(const n of ['memos','sync'])if(!r.result.objectStoreNames.contains(n))r.result.createObjectStore(n,{keyPath:'id'})};
   r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
-function tx(mode,fn){return new Promise((res,rej)=>{
+function tx(mode,fn,store='memos'){return new Promise((res,rej)=>{
   if(!idb)return rej(new Error('no db'));
-  const t=idb.transaction('memos',mode),s=t.objectStore('memos'),r=fn(s);
+  const t=idb.transaction(store,mode),s=t.objectStore(store),r=fn(s);
   // a full disk aborts the transaction (no error event), so listen for that too
   t.oncomplete=()=>res(r?.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error('aborted'))})}
 const timers={};
@@ -354,10 +384,16 @@ function save(m,now){
   now?go():timers[m.id]=setTimeout(go,500);
 }
 // the memo content changed: stamp it, then save. Only real changes do this, so "newer" in a restore means really newer.
-function persist(m,now){m.updated=Date.now();save(m,now)}
+function persist(m,now){m.updated=Date.now();save(m,now);sync?.touch()}
+let sync=null; // the Google Drive sync loop when it is on (see "Google Drive sync" below)
 // save right away if a save is waiting
 const flushSave=m=>{if(timers[m.id])save(m,true)};
-function removeMemo(id){delete memos[id];clearTimeout(timers[id]);tx('readwrite',s=>s.delete(id)).catch(()=>{})}
+// sync records: {id, fileId, rev (Drive version), sentUpdated (memo.updated when last sent/taken)}
+const stGet=id=>tx('readonly',s=>s.get(id),'sync');
+const stPut=st=>tx('readwrite',s=>s.put(st),'sync');
+const stDel=id=>tx('readwrite',s=>s.delete(id),'sync');
+const stAll=()=>tx('readonly',s=>s.getAll(),'sync');
+function removeMemo(id){sync?.removed(id);delete memos[id];clearTimeout(timers[id]);tx('readwrite',s=>s.delete(id)).catch(()=>{})}
 
 /* bring over memos from the earlier version */
 function migrate(){
@@ -1156,7 +1192,7 @@ $('xSave').addEventListener('click',async()=>{
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 function lastBackup(){let t=0;try{t=+localStorage.getItem('greenmemo.lastBackup')||0}catch(e){}
   if(!t)return 'Never backed up';const d=Math.floor((Date.now()-t)/864e5);return 'Last backup '+(d<1?'today':d===1?'yesterday':d+' days ago')}
-function showBk(){$('bkWhen').textContent=lastBackup();{const n=Object.keys(memos).length;$('bkCount').textContent=n+(n===1?' memo':' memos')}$('bdlg').hidden=false;$('bkGo').focus()}
+function showBk(){$('bkWhen').textContent=lastBackup();{const n=Object.keys(memos).length;$('bkCount').textContent=n+(n===1?' memo':' memos')}$('bdlg').hidden=false;$('bkGo').focus();showSync()}
 $('bk').addEventListener('click',showBk);
 $('bkNo').addEventListener('click',()=>$('bdlg').hidden=true);
 $('bkGo').addEventListener('click',async()=>{
@@ -1176,8 +1212,18 @@ $('bkFile').addEventListener('change',async e=>{
   let data;try{data=JSON.parse(await f.text())}catch(err){return toast('That file is not a MyMemo backup')}
   if(data?.app!=='green-memo'||!Array.isArray(data.memos))return toast('That file is not a MyMemo backup');
   let added=0,upd=0;
-  for(const m of data.memos){
-    if(!m||typeof m.id!=='string'||!Array.isArray(m.layers))continue;
+  for(const raw of data.memos){
+    const m=cleanMemo(raw);if(!m)continue;
+    const old=memos[m.id];
+    if(!old){added++}else if(m.updated>(old.updated||0)){upd++}else continue;
+    memos[m.id]=m;await tx('readwrite',s=>s.put(m)).catch(()=>{});
+  }
+  renderList();$('bdlg').hidden=true;
+  toast(added||upd?`Restored: ${added} new, ${upd} updated`:'Everything in that backup is already here');
+});
+// check and tidy a memo that came from outside (a backup file or Google Drive); null = not a memo
+function cleanMemo(m){
+    if(!m||typeof m.id!=='string'||!Array.isArray(m.layers))return null;
     m.layers=m.layers.filter(l=>l&&['text','ink','image'].includes(l.type)&&(l.type!=='image'||/^data:image\/(png|jpe?g|gif|webp);base64,/.test(l.src||'')));
     if(!m.layers.some(l=>l.id==='t'))m.layers.unshift({id:'t',type:'text',name:'Text',visible:true,opacity:1});
     m.layers.forEach(l=>{if(l.type!=='text')return;if(l.id!=='t')l.html=clean(String(l.html||''));
@@ -1187,14 +1233,72 @@ $('bkFile').addEventListener('change',async e=>{
     m.html=clean(m.html);m.title=String(m.title||'');m.plain=String(m.plain||'');m.chars=+m.chars||0;
     if(!['plain','dots','grid'].includes(m.paper))m.paper='plain';
     m.created=+m.created||Date.now();m.updated=+m.updated||m.created;
-    const old=memos[m.id];
-    if(!old){added++}else if(m.updated>(old.updated||0)){upd++}else continue;
-    memos[m.id]=m;await tx('readwrite',s=>s.put(m)).catch(()=>{});
-  }
-  renderList();$('bdlg').hidden=true;
-  toast(added||upd?`Restored: ${added} new, ${upd} updated`:'Everything in that backup is already here');
+    return m;
+}
+function updNote(){$('store').textContent=syncCfg().on?'Synced with Google Drive'+(syncCfg().email?' · '+syncCfg().email:''):'Stored only on this device · '+lastBackup().toLowerCase()}
+
+/* ---------- Google Drive sync (src/sync-core.js, sync-drive.js, sync-engine.js; design in docs/superpowers/specs) ---------- */
+const GOOGLE_CLIENT_ID='943157608750-fshfk5rd995ug57p6pia2355h873ef15.apps.googleusercontent.com';   // OAuth client (public); empty = sync not set up yet, the switch stays hidden
+const SYNC_HELPER='https://mymemo-sync-helper.mahirogoto.workers.dev';        // the sign-in helper (sync-helper/, Cloudflare Worker)
+const SYNC_OK=!!(GOOGLE_CLIENT_ID&&SYNC_HELPER&&typeof SyncEngine!=='undefined'&&!NATIVE&&!DESKTOP&&!window.claude);
+function syncCfg(){try{return JSON.parse(localStorage.getItem('greenmemo.sync'))||{}}catch(e){return {}}}
+function syncSave(o){try{localStorage.setItem('greenmemo.sync',JSON.stringify(o))}catch(e){}}
+const drive=SYNC_OK?SyncDrive.create({clientId:GOOGLE_CLIENT_ID,helper:SYNC_HELPER,redirectUri:location.origin+location.pathname,store:localStorage}):null;
+let syncState='off',syncAt=0,listTimer=null;
+const SYNC_WORDS={ok:'Synced',busy:'Syncing…',offline:'Offline · changes wait on this device',auth:'Sign in again to keep syncing'};
+function showSync(){
+  for(const id of ['sdotL','sdotM']){const d=$(id);if(syncState==='off')delete d.dataset.s;else d.dataset.s=syncState}
+  $('bk').setAttribute('aria-label','Backup and restore'+(syncState==='off'?'':' · '+SYNC_WORDS[syncState]));
+  if(!SYNC_OK)return;
+  const c=syncCfg();$('syncBox').hidden=false;$('syncOn').checked=!!c.on;$('syncAct').hidden=!c.on;
+  $('syncInfo').textContent=!c.on?'Keeps your memos the same on every device where you turn this on.'
+    :syncState==='auth'?'Google sign-in has ended. Turn sync off and on to sign in again.'
+    :(c.email?c.email+' · ':'')+(syncState==='ok'&&syncAt?'Synced '+ago(syncAt):SYNC_WORDS[syncState]||'');
+  updNote();
+}
+const ago=t=>{const s=Math.round((Date.now()-t)/1000);return s<10?'just now':s<60?s+' s ago':Math.round(s/60)+' min ago'};
+function startSync(){
+  sync=SyncEngine.create({drive,core:SyncCore,
+    // the open memo first takes in what was typed, so a change here is never mistaken for an unchanged memo
+    getMemo:id=>{if(cur?.id===id)syncText();return memos[id]},
+    allMemos:()=>{if(cur)syncText();return Object.values(memos)},
+    putMemo:m=>{
+      const open=cur?.id===m.id&&cur!==m;memos[m.id]=m;clearTimeout(timers[m.id]);tx('readwrite',s=>s.put(m)).catch(()=>{});
+      if(open){const t=tab,y=pad.scrollTop;openMemo(m.id);setTab(t);pad.scrollTop=y}   // reload the open memo in place
+    },
+    deleteMemo:id=>{
+      delete memos[id];clearTimeout(timers[id]);tx('readwrite',s=>s.delete(id)).catch(()=>{});
+      if(cur?.id===id){cur=null;['dlg','xdlg'].forEach(d=>$(d).hidden=true);$('vMemo').hidden=true;$('vList').hidden=false;
+        if(history.state?.memo)history.back();toast('This memo was deleted on another device')}
+    },
+    clean:cleanMemo,stGet,stPut,stDel,stAll,
+    loadSettings:syncCfg,saveSettings:syncSave,newId:()=>uid('m'),now:Date.now,
+    isActive:()=>!document.hidden&&navigator.onLine,
+    onState:s=>{syncState=s;if(s==='ok')syncAt=Date.now();showSync()},
+    onApplied:a=>{
+      if(a.kind==='conflict')toast('Edited on two devices · both versions kept');
+      clearTimeout(listTimer);listTimer=setTimeout(()=>{if(!$('vList').hidden)renderList()},300);
+    }});
+  sync.start();
+}
+async function syncBoot(){
+  if(!SYNC_OK)return;
+  try{
+    const r=await drive.finishSignIn();
+    if(r){syncSave({...syncCfg(),on:true,email:r.email});toast('Sync with Google Drive is on')}
+  }catch(e){toast(e?.kind==='denied'?'Google sign-in was cancelled':'Could not sign in to Google · try again later')}
+  if(syncCfg().on&&drive.signedIn())startSync();else if(syncCfg().on){syncState='auth'}
+  showSync();
+}
+$('syncOn').addEventListener('change',async e=>{
+  if(e.target.checked){if(cur){syncText();flushSave(cur)}for(const id in timers)save(memos[id],true);drive.signIn();return}
+  sync?.stop();sync=null;syncState='off';
+  syncSave({on:false});await drive.signOut();await tx('readwrite',s=>s.clear(),'sync').catch(()=>{});
+  toast('Sync is off · memos stay on this device and in Drive');showSync();
 });
-function updNote(){$('store').textContent='Stored only on this device · '+lastBackup().toLowerCase()}
+$('syncNow').addEventListener('click',()=>{if(sync)sync.syncOnce();else if(syncCfg().on)drive.signIn()});
+addEventListener('online',()=>sync?.now());
+document.addEventListener('visibilitychange',()=>{if(sync){if(!document.hidden)sync.now();else sync.syncOnce()}});
 
 /* ---------- misc ---------- */
 let tt;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2200)}
@@ -1219,7 +1323,7 @@ async function boot(d){
     (list||[]).forEach(m=>memos[m.id]=m);
     for(const m of migrate()){if(!memos[m.id]){memos[m.id]=m;await tx('readwrite',s=>s.put(m)).catch(()=>{})}}
   }catch(e){$('store').textContent='This browser blocks local storage · memos won’t be kept'}
-  renderList();updNote();
+  renderList();updNote();syncBoot();
   if(d?.tab)tab=d.tab;
   if(d?.open&&memos[d.open])openMemo(d.open);
 }
