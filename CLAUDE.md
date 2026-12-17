@@ -1,0 +1,81 @@
+# MyMemo — project notes
+
+MyMemo is a soft-green memo app for phone and tablet (Android + iPad), installed from
+**https://mahirogoto.github.io/MyMemoApp/** with "Add to Home Screen" / "Install app".
+GitHub Pages serves the repository root of `main`.
+
+## Files
+
+| Path | What it is |
+|---|---|
+| `src/index.html` | **The source. Edit this.** One self-contained page: HTML, CSS and JS. |
+| `src/build.py` | Builds the served app from the source. Run `python3 src/build.py`. |
+| `index.html`, `sw.js`, `manifest.webmanifest` | **Generated** by the build. Don't edit by hand. |
+| `icon-*.png`, `apple-touch-icon.png` | App icons. Redrawn only if missing, which needs Pillow. |
+
+## Workflow for a change
+
+1. Edit `src/index.html`.
+2. Run `python3 src/build.py`. It prints `built <version>`.
+   - The version is a hash of the source, so every change gets a new version. It goes into `sw.js` and `<meta name="app-version">`.
+3. Test locally by serving the repository root over http and opening it at localhost:
+   - `python3 -m http.server 8766`, then open `http://localhost:8766/`
+   - The service worker runs on localhost.
+4. Commit both the source and the generated files, then push to `main`.
+5. Installed apps show **"New version ready — tap to update"** the next time they come to the front. Tapping it saves the open memo and reloads.
+
+The same page also runs as a Claude artifact ("MyMemo",
+https://claude.ai/artifact/4pA1Vkqaud6vPpPfKxoLh3), slug `1ee0ecc5-4327-4bdc-887c-b8ed9ecc051e`.
+Republish `src/index.html` there too if it should stay in step.
+- The `<!--PWA-->` marker in the source is where the build inserts the manifest, icon and version tags. In the artifact it stays an empty comment.
+- Service-worker code only runs outside Claude: it checks `!window.claude`.
+- Inside Claude, PNG and backup saving use the artifact `downloads` capability.
+
+## How the app works (key decisions)
+
+**Storage**
+- Memos are stored on the device only, in IndexedDB: database `greenmemo`, store `memos`. Nothing goes to a server.
+- Keep these names; they are the user's data.
+- Older data under localStorage `greenmemo.v1` is migrated on load.
+
+**Memo model**
+
+```
+{id, title, html, plain, chars, paper:'plain'|'dots'|'grid', created, updated, active,
+ layers:[{id, type:'text'|'ink'|'image', name, visible, opacity,
+          strokes?:[{k:'pen'|'marker'|'dash'|'dot', c, w, p:[x,y,…]}],
+          src?, x?, y?, w?, h?}]}
+```
+
+- The text layer always has id `t`.
+- Layer order runs bottom → top.
+
+**Page geometry**
+- The page has a fixed logical width (`LW = 400`) and is scaled to the screen.
+- So stroke and image coordinates line up identically on the phone and the iPad. Don't make them screen-relative.
+
+**Rich text**
+- Rich text is a `contenteditable`, with per-selection size, colour, bold and italic via `execCommand`.
+- `<font size=7>` is converted to `<span style="font-size">`.
+- Loaded HTML passes through `clean()`, an allow-list of tags and style properties.
+
+**Tabs and layers**
+- **Type:** text formatting.
+- **Draw:** pen, marker, dashed, dotted and eraser. With a picture active, one finger moves it and two fingers pinch.
+- **Layers:** visibility, order, delete, rename, opacity and size, plus add ink or image and the paper choice.
+- Floating grey layer buttons sit under the ribbon: Text → Type tab, Ink → Draw, Picture → move/pinch, and ＋ adds a new ink layer.
+- Ribbons are compact (about 75% size).
+
+**Export**
+- PNG export flattens the visible layers onto the paper.
+- The text is drawn character by character from DOM rects.
+
+**Backup and restore**
+- Backup is a JSON file `{app:'green-memo', version, memos:[…]}`, saved through the share sheet so it can go to Google Drive. Keep the `app` value: older backups use it.
+- Restore merges memos: the newer `updated` wins, and nothing is deleted.
+
+## The user
+
+- An architect who works on Android and iPad.
+- Wants a plan with a simple diagram before any work starts.
+- Replies in English or Japanese, matching their message.

@@ -5,3 +5,7 @@ A soft green memo app for phone and tablet: type with per-character size and col
 - Install: open https://mahirogoto.github.io/MyMemoApp/ and use **Add to Home Screen** (Safari) or **Install app** (Chrome).
 - Works offline. Memos are stored only on the device (IndexedDB) — nothing is sent to a server.
 - Backup & restore: the cloud icon on the memo list saves all memos to one file (choose Google Drive in the share sheet) and restores from it.
+
+## Editing
+
+Edit `src/index.html`, run `python3 src/build.py`, then commit and push. See `CLAUDE.md` for details.
