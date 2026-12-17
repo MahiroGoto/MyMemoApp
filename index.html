@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyMemo">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="c5788a23">
+<meta name="app-version" content="bb351037">
 <title>MyMemo</title>
 <meta name="claude:search" content="MyMemo, a soft green mobile memo app that keeps memos only on the phone. A list shows each memo's date, character count and title, with a round plus button. Inside a memo you type with per-character size and colour, draw with your finger in pen, marker, dashed or dotted lines, add photos you can drag and pinch to resize, stack everything in named layers, pick white, dot-grid or square-grid paper, export a PNG and back everything up to a file. Like a notes, sketchbook or layered drawing app.">
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
@@ -92,12 +92,16 @@ li.swiping .row{transition:none}
 .ib:disabled{opacity:.35}
 #title{flex:1;height:44px;border:0;background:transparent;font:inherit;font-size:19px;font-weight:700;color:var(--ink);padding:0 4px}
 #title::placeholder{color:var(--ink);opacity:.45}
+.tab{touch-action:manipulation}
 .tabs{display:flex;background:var(--green);padding:6px 10px 0;gap:4px}
 .tab{flex:1;height:44px;border-radius:12px 12px 0 0;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;opacity:.7}
 .tab svg{width:19px;height:19px}
 .tab[aria-selected=true]{background:var(--card);opacity:1;color:var(--deep)}
 .ribbon{background:var(--card);padding:10px 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-bottom:1px solid var(--line)}
 .ribbon[hidden]{display:none}
+/* double-tap a tab name: hide the tool rows for more paper (kept per device) */
+#vMemo.rmin .ribbon{display:none}
+#vMemo.rmin .tab[aria-selected=true]::after{content:'';display:inline-block;width:6px;height:6px;margin-left:6px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:translateY(-2px) rotate(45deg);opacity:.7}
 .grp{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
 .full{flex-basis:100%;gap:8px}
 .lbl{font-size:13px;color:var(--mute);margin-inline-end:4px}
@@ -924,7 +928,15 @@ function modeClass(){
   sheet.className=`${cur?.paper||'plain'} m-${tab}${tab==='lay'&&a?.type!=='image'?' noimg':''}`;
   pad.className=(cur?.paper||'plain')+(pad.classList.contains('wide')?' wide':''); // the strip above the page shows the same paper
 }
-document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{const t=b.dataset.t;if(t==='draw'&&activeLayer()?.type==='image'){tab='draw';ensureInk()}setTab(t);if(t==='type')ed.focus()}));
+let tabTap={t:null,at:0};
+function setRmin(on,quiet){
+  $('vMemo').classList.toggle('rmin',on);try{localStorage.setItem('mymemo.ribbon',on?'min':'')}catch(e){}
+  fit(true);if(!quiet)toast(on?'Tools hidden · double-tap a tab to show them':'Tools shown');
+}
+setRmin(localStorage.getItem('mymemo.ribbon')==='min',true);
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{
+  const now=Date.now(),dbl=tabTap.t===b.dataset.t&&now-tabTap.at<400;tabTap={t:b.dataset.t,at:dbl?0:now};
+  if(dbl){setRmin(!$('vMemo').classList.contains('rmin'));return}const t=b.dataset.t;if(t==='draw'&&activeLayer()?.type==='image'){tab='draw';ensureInk()}setTab(t);if(t==='type')ed.focus()}));
 
 /* ---------- rich text ---------- */
 let range=null;
