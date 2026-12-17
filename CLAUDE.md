@@ -106,3 +106,13 @@ Republish `src/index.html` there too if it should stay in step.
 - An architect who works on Android and iPad.
 - Wants a plan with a simple diagram before any work starts.
 - Replies in English or Japanese, matching their message.
+
+## Android app (native/)
+
+- Capacitor 9 shell around the same page: `src/build.py` also writes `native/www/index.html` (no PWA head).
+  Build steps, signing and tools are in `native/README.md`. App id `com.mahirogoto.mymemo`.
+- In the page, `NATIVE` (= `Capacitor.isNativePlatform()`) switches: `saveFile` → Filesystem (cache) + Share sheet;
+  no service worker; the Android Back button (App plugin) closes a dialog/menu, then the memo, then minimises the app.
+- Leaving the Type tab clears the text caret as well as blurring: on Android a live caret swallowed the first
+  stroke (no pointermove reached the page). The drawing surface also cancels `touchstart` so the browser starts no
+  gesture of its own there.

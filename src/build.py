@@ -65,4 +65,7 @@ self.addEventListener('fetch',e=>{
     return res}).catch(()=>r.mode==='navigate'?caches.match('index.html'):Response.error())));
 });
 ''' % ver)
+# Android app (Capacitor, in native/): the same page without the home-screen-app (PWA) parts
+os.makedirs('native/www', exist_ok=True)
+open('native/www/index.html','w',encoding='utf-8').write(src.replace('<!--PWA-->', '<meta name="app-version" content="'+ver+'">'))
 print('built', ver)

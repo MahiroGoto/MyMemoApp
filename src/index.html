@@ -488,7 +488,8 @@ function setTab(t){
   tab=t;
   document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
   $('rType').hidden=t!=='type';$('rDraw').hidden=t!=='draw';$('rLay').hidden=t!=='lay';
-  if(t!=='type')ed.blur();
+  // leaving Type: drop the text focus and caret too (on Android a live caret can swallow the first pen/finger stroke)
+  if(t!=='type'){ed.blur();if(getSelection().anchorNode?.parentElement?.closest?.('.ed')||getSelection().anchorNode?.closest?.('.ed'))getSelection().removeAllRanges()}
   if(t==='type'&&cur){const id=curText();cur.active=id;const l=cur.layers.find(x=>x.id===id);if(l&&!l.visible){l.visible=true;renderLayers()}setEd(id)}
   if(t==='draw'&&activeLayer()?.type!=='image')ensureInk();
   modeClass();renderPanel();renderChips();drawSel();undoState();snap();
@@ -944,6 +945,9 @@ function cancelStroke(){
 // Apple Pencil / stylus: once one is used, only the pen draws; fingers scroll, and a resting palm is ignored
 let penSeen=false;
 const penDown=()=>[...pts.values()].some(p=>p.t==='pen');
+/* Claim every touch on the drawing surface for the app (it scrolls and pinches by itself), so the
+   browser never starts its own gesture there (scroll, text magnifier, long-press menu). */
+touch.addEventListener('touchstart',e=>{if(cur&&e.cancelable)e.preventDefault()},{passive:false});
 touch.addEventListener('pointerdown',e=>{
   if(!cur)return;e.preventDefault();
   if(e.pointerType==='pen'){
@@ -1092,7 +1096,18 @@ function textPaint(x,ed){
   }
 }
 let expBlob=null,dl=null;
+// Android app (Capacitor): a WebView can't download or use Web Share, so write the file to the app's
+// cache and open Android's share sheet (Save to Drive, Files, Photos, …)
+const NATIVE=!!window.Capacitor?.isNativePlatform?.();
+async function nativeSave(blob,name){
+  const {Filesystem,Share}=window.Capacitor.Plugins;
+  const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
+  const {uri}=await Filesystem.writeFile({path:name,data,directory:'CACHE'});
+  try{await Share.share({title:name,files:[uri]})}catch(e){if(/cancel/i.test(e?.message||''))return 'cancel';throw e}
+  return 'shared';
+}
 async function saveFile(blob,name){
+  if(NATIVE)return nativeSave(blob,name);
   if(dl){try{await dl.save({filename:name,data:blob});return 'saved'}catch(e){if(e?.code==='declined')return 'cancel';if(!/host_unavailable|unavailable/.test(e?.code||''))throw e}}
   const tries=[new File([blob],name,{type:blob.type})];
   if(/\.json$/.test(name))tries.push(new File([blob],name.replace(/\.json$/,'.txt'),{type:'text/plain'}));
@@ -1176,6 +1191,11 @@ function updNote(){$('store').textContent='Stored only on this device · '+lastB
 
 /* ---------- misc ---------- */
 let tt;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2200)}
+// Android app: the system Back button closes a dialog or menu first, then the memo, then sends the app to the background
+if(NATIVE)window.Capacitor.Plugins.App?.addListener('backButton',()=>{
+  if(!$('bdlg').hidden)$('bdlg').hidden=true;else if(!$('dlg').hidden)$('dlg').hidden=true;else if(!$('xdlg').hidden)$('xdlg').hidden=true;
+  else if(!$('addMenu').hidden)closeAddMenu();else if(cur)leaveMemo();else window.Capacitor.Plugins.App.minimizeApp();
+});
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('bdlg').hidden)$('bdlg').hidden=true;else if(!$('dlg').hidden)$('dlg').hidden=true;else if(!$('xdlg').hidden)$('xdlg').hidden=true;else if(!$('addMenu').hidden)closeAddMenu();else if(cur&&!document.activeElement?.closest?.('.ed'))leaveMemo()}});
 // going to the background: write anything waiting, without changing any date
 const flush=()=>{if(cur){syncText();flushSave(cur)}};
@@ -1199,7 +1219,7 @@ async function boot(d){
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 (async()=>{try{dl=await window.claude?.use?.('downloads')}catch(e){}})();
 // home-screen app: offline support + "new version ready" bar (same idea as LifeApp)
-if('serviceWorker' in navigator&&!window.claude&&(location.protocol==='https:'||location.hostname==='localhost')){
+if('serviceWorker' in navigator&&!window.claude&&!NATIVE&&(location.protocol==='https:'||location.hostname==='localhost')){
   const hadController=!!navigator.serviceWorker.controller; // an installed version is already running
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController)$('updateBar').hidden=false});
   navigator.serviceWorker.register('sw.js').then(reg=>{

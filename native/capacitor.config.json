@@ -1,0 +1,7 @@
+{
+  "appId": "com.mahirogoto.mymemo",
+  "appName": "MyMemo",
+  "webDir": "www",
+  "android": { "backgroundColor": "#eef5ef" },
+  "plugins": { "SystemBars": { "insetsHandling": "native", "initialViewportFitValueHint": "cover" } }
+}
