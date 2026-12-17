@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyMemo">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="9388d11a">
+<meta name="app-version" content="209f2af6">
 <title>MyMemo</title>
 <meta name="claude:search" content="MyMemo, a soft green mobile memo app that keeps memos only on the phone. A list shows each memo's date, character count and title, with a round plus button. Inside a memo you type with per-character size and colour, draw with your finger in pen, marker, dashed or dotted lines, add photos you can drag and pinch to resize, stack everything in named layers, pick white, dot-grid or square-grid paper, export a PNG and back everything up to a file. Like a notes, sketchbook or layered drawing app.">
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
@@ -50,6 +50,10 @@ header.top{background:var(--green);padding:calc(env(safe-area-inset-top) + 18px)
 .hrow{display:flex;justify-content:space-between;align-items:center}
 header.top h1{margin:0;font-size:25.5px;line-height:1.05;font-weight:700}
 header.top p{margin:6px 0 0;opacity:.75;font-size:14px}
+/* the subtitle sits on the title's line, to its right; cut with … if the phone is narrow */
+.brand{display:flex;align-items:baseline;gap:8px;min-width:0;flex:1}
+.brand h1{flex:none}
+header.top .brand p{margin:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .search{margin-top:14px;width:100%;height:44px;border-radius:22px;border:0;padding:0 18px;font:inherit;font-size:16px;background:var(--card);color:var(--ink)}
 #list{flex:1;overflow-y:auto;margin:0;padding:12px 12px 120px;list-style:none}
 #list li{margin-bottom:8px}
@@ -221,8 +225,7 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 
 <section class="view" id="vList">
   <header class="top">
-    <div class="hrow"><h1>MyMemo</h1><button class="ib" id="bk" aria-label="Backup and restore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a5 5 0 01-.6-9.96A6 6 0 0118 9a4 4 0 01-1 9"/><path d="M12 12v8M9 15l3-3 3 3"/></svg></button></div>
-    <p id="sum">Type, draw and paste pictures</p>
+    <div class="hrow"><div class="brand"><h1>MyMemo</h1><p id="sum">Type, draw and paste pictures</p></div><button class="ib" id="bk" aria-label="Backup and restore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a5 5 0 01-.6-9.96A6 6 0 0118 9a4 4 0 01-1 9"/><path d="M12 12v8M9 15l3-3 3 3"/></svg></button></div>
     <input class="search" id="q" type="search" placeholder="Search memos" aria-label="Search memos" autocomplete="off">
   </header>
   <ul id="list"></ul>
@@ -398,7 +401,7 @@ function renderList(){
   const q=$('q').value.trim().toLowerCase();
   const all=Object.values(memos).sort((a,b)=>b.created-a.created);
   const arr=all.filter(m=>!q||(titleOf(m)+' '+(m.plain||'')).toLowerCase().includes(q));
-  $('sum').textContent=all.length?`${all.length} memo${all.length>1?'s':''} · type, draw and paste pictures`:'Type, draw and paste pictures';
+  $('sum').textContent=all.length?`${all.length} memo${all.length>1?'s':''}`:'Type, draw and paste pictures'; // short: it shares the title's line
   $('list').innerHTML=arr.length?arr.map(m=>{
     const d=new Date(m.created);
     const ink=m.layers.some(l=>l.strokes?.length),img=m.layers.some(l=>l.type==='image');
