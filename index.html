@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyMemo">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="0d08c9c9">
+<meta name="app-version" content="5a60ad70">
 <title>MyMemo</title>
 <meta name="claude:search" content="MyMemo, a soft green mobile memo app that keeps memos only on the phone. A list shows each memo's date, character count and title, with a round plus button. Inside a memo you type with per-character size and colour, draw with your finger in pen, marker, dashed or dotted lines, add photos you can drag and pinch to resize, stack everything in named layers, pick white, dot-grid or square-grid paper, export a PNG and back everything up to a file. Like a notes, sketchbook or layered drawing app.">
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
@@ -217,6 +217,29 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 .updatebar svg{width:20px;height:20px;flex:none}
 .updatebar[hidden]{display:none}
 #appVer{font-size:12px;color:var(--mute);margin:-6px 0 14px}
+/* Google Drive sync: switch in the backup dialog, state dot on the cloud button and beside the memo title */
+#syncBox{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 16px}
+#syncBox .srow{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:500}
+#syncBox p{margin:6px 0 0;font-size:13px}
+#syncBox nav{margin-top:10px}
+#syncBox [hidden]{display:none}
+.tgl{position:relative;width:46px;height:28px;flex:none}
+.tgl input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.tgl span{position:absolute;inset:0;border-radius:14px;background:var(--line);transition:.2s;pointer-events:none}
+.tgl span::after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:var(--card);box-shadow:var(--sh);transition:.2s}
+.tgl input:checked+span{background:var(--deep)}
+.tgl input:checked+span::after{transform:translateX(18px)}
+.tgl input:focus-visible+span{outline:2px solid var(--deep);outline-offset:2px}
+.sdot{width:9px;height:9px;border-radius:50%;display:none;flex:none;pointer-events:none}
+.sdot[data-s]{display:block}
+.sdot[data-s=ok]{background:#5fb57a}
+.sdot[data-s=busy]{background:var(--deep);animation:spulse 1s ease-in-out infinite}
+.sdot[data-s=offline]{background:#9aa59d}
+.sdot[data-s=auth]{background:var(--accent)}
+@keyframes spulse{50%{opacity:.25}}
+#bk{position:relative}
+#bk .sdot{position:absolute;right:5px;top:6px}
+#sdotM{margin:0 4px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -225,7 +248,7 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 
 <section class="view" id="vList">
   <header class="top">
-    <div class="hrow"><div class="brand"><h1>MyMemo</h1><p id="sum">Type, draw and paste pictures</p></div><button class="ib" id="bk" aria-label="Backup and restore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a5 5 0 01-.6-9.96A6 6 0 0118 9a4 4 0 01-1 9"/><path d="M12 12v8M9 15l3-3 3 3"/></svg></button></div>
+    <div class="hrow"><div class="brand"><h1>MyMemo</h1><p id="sum">Type, draw and paste pictures</p></div><button class="ib" id="bk" aria-label="Backup and restore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a5 5 0 01-.6-9.96A6 6 0 0118 9a4 4 0 01-1 9"/><path d="M12 12v8M9 15l3-3 3 3"/></svg><i class="sdot" id="sdotL"></i></button></div>
     <input class="search" id="q" type="search" placeholder="Search memos" aria-label="Search memos" autocomplete="off">
   </header>
   <ul id="list"></ul>
@@ -236,7 +259,7 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 <section class="view" id="vMemo" hidden>
   <div class="bar">
     <button class="ib" id="back" aria-label="Back to list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <input id="title" placeholder="Title" aria-label="Memo title" autocomplete="off">
+    <input id="title" placeholder="Title" aria-label="Memo title" autocomplete="off"><i class="sdot" id="sdotM"></i>
     <button class="ib" id="undo" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
     <button class="ib" id="redo" aria-label="Redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
     <button class="ib" id="exp" aria-label="Export as PNG"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></button>
@@ -290,6 +313,11 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 
 <div class="dlg" id="bdlg" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="bh">
   <h2 id="bh">Backup &amp; restore</h2>
+  <section id="syncBox" hidden>
+    <div class="srow"><label for="syncOn">Sync with Google Drive</label><span class="tgl"><input type="checkbox" id="syncOn" role="switch"><span></span></span></div>
+    <p id="syncInfo">Keeps your memos the same on every device where you turn this on.</p>
+    <nav id="syncAct" hidden><button class="btn" id="syncNow">Sync now</button></nav>
+  </section>
   <p><span id="bkCount">0 memos</span> on this device · <span id="bkWhen"></span></p>
   <p>Back up saves every memo, with its pictures and layers, as one file. Choose <b>Drive</b> in the share sheet to keep it in Google Drive. To restore or move memos to another device, pick that file; newer memos win and nothing is deleted.</p>
   <p id="appVer"></p>
@@ -342,8 +370,232 @@ const SyncCore=(()=>{
   return {isDirty,pullAction,pushAction,sameContent,resolveConflict,tombstone};
 })();
 if(typeof module!=='undefined')module.exports=SyncCore;
-/* MyMemo sync: Google Drive client (filled in by the Drive connection task) */
-const SyncDrive={};
+/* MyMemo sync: Google Drive client. Tested in tests/sync-drive.test.js.
+   SyncDrive.create({clientId, helper, redirectUri, store}) -> drive object.
+   Sign-in: authorization code + PKCE by full-page redirect; the helper (sync-helper/, Cloudflare Worker) swaps the code
+   and refresh token for access tokens. Tokens stay on this device in store['greenmemo.syncAuth'] = {refresh, access, exp}. */
+const SyncDrive=(()=>{
+  class SyncError extends Error{constructor(kind,status,msg){super(msg||kind+(status?' '+status:''));this.name='SyncError';this.kind=kind;this.status=status}}
+  const SCOPE='https://www.googleapis.com/auth/drive.file',API='https://www.googleapis.com/drive/v3',UP='https://www.googleapis.com/upload/drive/v3';
+  const KEY='greenmemo.syncAuth',FLOW='mymemo.oauth';
+  const b64url=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const rand=n=>b64url(crypto.getRandomValues(new Uint8Array(n)));
+
+  function create({clientId,helper,redirectUri,store}){
+    const getAuth=()=>{try{return JSON.parse(store.getItem(KEY))||null}catch(e){return null}};
+    const setAuth=a=>a?store.setItem(KEY,JSON.stringify(a)):store.removeItem(KEY);
+    // fetch that turns "no connection" into SyncError('offline')
+    async function net(url,init){try{return await fetch(url,init)}catch(e){throw new SyncError('offline')}}
+    async function helperCall(path,body){
+      const r=await net(helper+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+      let j={};try{j=await r.json()}catch(e){}
+      if(r.status===400||r.status===401)throw new SyncError('auth',r.status,j.error);
+      if(!r.ok||!j.access_token)throw new SyncError('http',r.status);
+      return j;
+    }
+    const keep=(j,refresh)=>{const a={refresh:j.refresh_token||refresh,access:j.access_token,exp:Date.now()+(+j.expires_in||3600)*1000};setAuth(a);return a.access};
+
+    async function token(force){
+      const a=getAuth();
+      if(!a?.refresh)throw new SyncError('auth');
+      if(!force&&a.access&&a.exp>Date.now()+60e3)return a.access;
+      return keep(await helperCall('/refresh',{refresh_token:a.refresh}),a.refresh);
+    }
+    // authorised Drive request; one retry with a fresh token after a 401
+    async function api(method,url,{body,headers={},raw}={}){
+      for(let i=0;i<2;i++){
+        const r=await net(url,{method,body,headers:{...headers,authorization:'Bearer '+await token(i>0)}});
+        if(r.status===401&&i===0)continue;
+        if(r.status===404)return null;
+        if(!r.ok)throw new SyncError(r.status===401?'auth':'http',r.status);
+        return raw?r:r.json();
+      }
+    }
+    const q=o=>new URLSearchParams(o).toString();
+
+    async function signIn(){
+      const verifier=rand(48),state=rand(16);
+      const challenge=b64url(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+      sessionStorage.setItem(FLOW,JSON.stringify({verifier,state}));
+      location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+q({client_id:clientId,redirect_uri:redirectUri,response_type:'code',
+        scope:SCOPE,access_type:'offline',prompt:'consent',include_granted_scopes:'true',code_challenge:challenge,code_challenge_method:'S256',state}));
+    }
+    // on page load: finish a sign-in that came back from Google. Returns {email}, or null when this load is not a sign-in.
+    async function finishSignIn(){
+      const p=new URLSearchParams(location.search);if(!p.has('code')&&!p.has('error'))return null;
+      let flow=null;try{flow=JSON.parse(sessionStorage.getItem(FLOW))}catch(e){}
+      sessionStorage.removeItem(FLOW);history.replaceState(history.state,'',location.pathname);
+      if(p.has('error')||!flow||p.get('state')!==flow.state)throw new SyncError('denied');
+      keep(await helperCall('/token',{code:p.get('code'),code_verifier:flow.verifier,redirect_uri:redirectUri}));
+      return {email:(await api('GET',API+'/about?fields=user(emailAddress)'))?.user?.emailAddress||''};
+    }
+    const signedIn=()=>!!getAuth()?.refresh;
+    async function signOut(){
+      const a=getAuth();setAuth(null);
+      if(a?.refresh)try{await fetch('https://oauth2.googleapis.com/revoke?'+q({token:a.refresh}),{method:'POST',mode:'no-cors'})}catch(e){}
+    }
+
+    async function ensureFolder(){
+      const found=await api('GET',API+'/files?'+q({q:"mimeType='application/vnd.google-apps.folder' and appProperties has { key='mymemo' and value='folder' } and trashed=false",fields:'files(id)',spaces:'drive'}));
+      if(found?.files?.length)return found.files[0].id;
+      const made=await api('POST',API+'/files?'+q({fields:'id'}),{headers:{'content-type':'application/json'},
+        body:JSON.stringify({name:'MyMemo sync',mimeType:'application/vnd.google-apps.folder',appProperties:{mymemo:'folder'}})});
+      return made.id;
+    }
+    // memo files in the folder, changed after sinceIso (all when null)
+    async function list(folderId,sinceIso){
+      let out=[],pageToken;
+      const query=`'${folderId}' in parents and trashed=false`+(sinceIso?` and modifiedTime > '${sinceIso}'`:'');
+      do{
+        const o={q:query,fields:'nextPageToken,files(id,version,modifiedTime,appProperties)',pageSize:'1000',spaces:'drive'};if(pageToken)o.pageToken=pageToken;
+        const r=await api('GET',API+'/files?'+q(o));
+        for(const f of r?.files||[])if(f.appProperties?.memoId)out.push({fileId:f.id,memoId:f.appProperties.memoId,version:String(f.version),modifiedTime:f.modifiedTime,deleted:f.appProperties.deleted==='1'});
+        pageToken=r?.nextPageToken;
+      }while(pageToken);
+      return out;
+    }
+    async function version(fileId){const r=await api('GET',API+'/files/'+fileId+'?'+q({fields:'version,trashed'}));return !r||r.trashed?null:String(r.version)}
+    async function download(fileId){return api('GET',API+'/files/'+fileId+'?alt=media')}
+    async function upload({folderId,fileId,memoId,body,deleted}){
+      const meta={name:memoId+'.json',mimeType:'application/json',appProperties:{memoId,deleted:deleted?'1':'0'}};
+      if(!fileId)meta.parents=[folderId];
+      const bd='mymemo'+rand(12);
+      const data=`--${bd}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${bd}\r\ncontent-type: application/json\r\n\r\n${JSON.stringify(body)}\r\n--${bd}--`;
+      const r=await api(fileId?'PATCH':'POST',UP+'/files'+(fileId?'/'+fileId:'')+'?'+q({uploadType:'multipart',fields:'id,version,modifiedTime'}),
+        {headers:{'content-type':'multipart/related; boundary='+bd},body:data});
+      if(!r)throw new SyncError('http',404);
+      return {fileId:r.id,version:String(r.version),modifiedTime:r.modifiedTime};
+    }
+    return {signIn,finishSignIn,signedIn,signOut,token,ensureFolder,list,version,download,upload};
+  }
+  return {create,SyncError};
+})();
+if(typeof module!=='undefined')module.exports=SyncDrive;
+/* MyMemo sync: the sync loop (pull from Drive, push to Drive), with the page's storage passed in.
+   Tested with a fake Drive and two pretend devices in tests/sync-engine.test.js.
+   SyncEngine.create(io) -> {syncOnce, start, stop, touch, removed, now}
+   io: drive, core (SyncCore), getMemo, allMemos, putMemo (store locally, no new stamp), deleteMemo (local only), clean,
+       stGet, stPut, stDel, stAll, loadSettings, saveSettings, newId, now, onState(state), onApplied({id, kind}),
+       isActive() (page visible + online; optional) */
+const SyncEngine=(()=>{
+  const PUSH_DELAY=2000,POLL=15000,BACKOFF=[15000,60000,300000],MARGIN=60000;
+  function create(io){
+    const {drive,core}=io;
+    let busy=null,again=false,errors=0,timer=null,running=false;
+
+    async function folder(){
+      const s=io.loadSettings();
+      if(!s.folderId){s.folderId=await drive.ensureFolder();io.saveSettings(s)}
+      return s.folderId;
+    }
+    const recordFrom=(r,sentUpdated,extra)=>({id:r.memoId,fileId:r.fileId,rev:r.version,sentUpdated,...extra});
+
+    async function applyRemote(r,st){
+      const body=await drive.download(r.fileId);
+      const remote=io.clean(body);
+      if(!remote||body.deleted)return io.stPut(recordFrom(r,0,{tomb:true}));
+      const local=io.getMemo(r.memoId);
+      // the memo may have been edited here while it downloaded: then it is a conflict, never an overwrite
+      if(local&&core.isDirty(local,st))return conflict(r,local,remote);
+      io.putMemo(remote);await io.stPut(recordFrom(r,remote.updated));io.onApplied({id:r.memoId,kind:'apply'});
+    }
+    async function conflict(r,local,remote){
+      const {keep,copy}=core.resolveConflict(local,remote,io.newId(),io.now());
+      io.putMemo(keep);
+      // if this device's version stays, it is still "dirty" against the new remote revision and goes up on push
+      await io.stPut(recordFrom(r,keep===remote?keep.updated:-1));
+      if(copy)io.putMemo(copy);
+      io.onApplied({id:r.memoId,kind:copy?'conflict':'apply',copyId:copy&&copy.id});
+    }
+    async function pull(folderId){
+      const s=io.loadSettings();
+      const since=s.lastPoll?new Date(Date.parse(s.lastPoll)-MARGIN).toISOString():null;
+      const files=await drive.list(folderId,since);
+      let last=s.lastPoll;
+      for(const r of files){
+        if(!last||r.modifiedTime>last)last=r.modifiedTime;
+        const st=await io.stGet(r.memoId);
+        if(st?.pendingDelete){
+          if(st.rev===r.version)continue;           // our tombstone goes up on push
+          delete st.pendingDelete;                   // edited elsewhere meanwhile: edits beat deletes
+        }
+        const local=io.getMemo(r.memoId);
+        switch(core.pullAction(local,st,r)){
+          case 'skip':break;
+          case 'record-tombstone':await io.stPut(recordFrom(r,0,{tomb:true}));break;
+          case 'apply':await applyRemote(r,st);break;
+          case 'delete':io.deleteMemo(r.memoId);await io.stPut(recordFrom(r,0,{tomb:true}));io.onApplied({id:r.memoId,kind:'delete'});break;
+          case 'conflict':{const remote=io.clean(await drive.download(r.fileId));if(remote)await conflict(r,local,remote);break}
+          case 'reupload':await io.stPut({...st,fileId:r.fileId,rev:r.version});break;
+        }
+      }
+      const s2=io.loadSettings();s2.lastPoll=last;io.saveSettings(s2);
+    }
+    async function send(folderId,st,memoId,body,deleted){
+      let res;
+      try{res=await drive.upload({folderId,fileId:st?.fileId||null,memoId,body,deleted})}
+      catch(e){if(e?.status!==404||!st?.fileId)throw e;   // the file was removed in Drive by hand: make a new one
+        res=await drive.upload({folderId,fileId:null,memoId,body,deleted})}
+      return res;
+    }
+    async function push(folderId){
+      for(const m of io.allMemos()){
+        const st=await io.stGet(m.id);
+        if(!core.isDirty(m,st))continue;
+        const remoteVersion=st?.fileId?await drive.version(st.fileId):null;
+        if(core.pushAction(m,st,remoteVersion)!=='upload'){again=true;continue}   // changed in Drive too: the next pull sorts it out
+        const snap=JSON.parse(JSON.stringify(m));
+        const res=await send(folderId,remoteVersion==null?null:st,m.id,snap,false);
+        await io.stPut({id:m.id,fileId:res.fileId,rev:res.version,sentUpdated:snap.updated});
+      }
+      for(const st of await io.stAll()){
+        if(!st.pendingDelete||io.getMemo(st.id))continue;
+        const v=await drive.version(st.fileId);
+        if(v!=null&&v!==st.rev){again=true;continue}
+        const res=await send(folderId,v==null?null:st,st.id,core.tombstone(st.id,st.pendingDelete),true);
+        await io.stPut({id:st.id,fileId:res.fileId,rev:res.version,sentUpdated:0,tomb:true});
+      }
+    }
+    async function run(){
+      io.onState('busy');
+      try{
+        const f=await folder();
+        // a second round settles what the first could not (a change in Drive found while pushing)
+        for(let round=0;round<3;round++){again=false;await pull(f);await push(f);if(!again)break}
+        errors=0;io.onState('ok');
+      }catch(e){
+        errors++;io.onState(e?.kind==='auth'?'auth':'offline');
+        if(e?.kind!=='auth'&&e?.kind!=='offline'&&typeof console!=='undefined')console.warn('MyMemo sync:',e);
+      }
+    }
+    // one full round (pull, then push); calls during a round wait for it and then run once more
+    async function syncOnce(){
+      if(busy){again=true;return busy}
+      busy=run().finally(()=>{busy=null});
+      return busy;
+    }
+    function schedule(ms){
+      clearTimeout(timer);if(!running)return;
+      timer=setTimeout(async()=>{
+        if(!io.isActive||io.isActive())await syncOnce();
+        schedule(errors?BACKOFF[Math.min(errors,BACKOFF.length)-1]:POLL);
+      },ms);
+    }
+    return {
+      syncOnce,
+      start(){running=true;schedule(0)},
+      stop(){running=false;clearTimeout(timer);io.onState('off')},
+      now(){if(running)schedule(0)},
+      touch(){if(running)schedule(PUSH_DELAY)},          // a memo changed here
+      async removed(id){                                 // a memo was deleted here
+        const st=await io.stGet(id);
+        if(st&&!st.tomb){st.pendingDelete=io.now();await io.stPut(st);if(running)schedule(PUSH_DELAY)}
+      },
+    };
+  }
+  return {create};
+})();
+if(typeof module!=='undefined')module.exports=SyncEngine;
 </script>
 <script>
 {
@@ -400,7 +652,8 @@ function save(m,now){
   now?go():timers[m.id]=setTimeout(go,500);
 }
 // the memo content changed: stamp it, then save. Only real changes do this, so "newer" in a restore means really newer.
-function persist(m,now){m.updated=Date.now();save(m,now)}
+function persist(m,now){m.updated=Date.now();save(m,now);sync?.touch()}
+let sync=null; // the Google Drive sync loop when it is on (see "Google Drive sync" below)
 // save right away if a save is waiting
 const flushSave=m=>{if(timers[m.id])save(m,true)};
 // sync records: {id, fileId, rev (Drive version), sentUpdated (memo.updated when last sent/taken)}
@@ -408,7 +661,7 @@ const stGet=id=>tx('readonly',s=>s.get(id),'sync');
 const stPut=st=>tx('readwrite',s=>s.put(st),'sync');
 const stDel=id=>tx('readwrite',s=>s.delete(id),'sync');
 const stAll=()=>tx('readonly',s=>s.getAll(),'sync');
-function removeMemo(id){delete memos[id];clearTimeout(timers[id]);tx('readwrite',s=>s.delete(id)).catch(()=>{})}
+function removeMemo(id){sync?.removed(id);delete memos[id];clearTimeout(timers[id]);tx('readwrite',s=>s.delete(id)).catch(()=>{})}
 
 /* bring over memos from the earlier version */
 function migrate(){
@@ -1207,7 +1460,7 @@ $('xSave').addEventListener('click',async()=>{
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 function lastBackup(){let t=0;try{t=+localStorage.getItem('greenmemo.lastBackup')||0}catch(e){}
   if(!t)return 'Never backed up';const d=Math.floor((Date.now()-t)/864e5);return 'Last backup '+(d<1?'today':d===1?'yesterday':d+' days ago')}
-function showBk(){$('bkWhen').textContent=lastBackup();{const n=Object.keys(memos).length;$('bkCount').textContent=n+(n===1?' memo':' memos')}$('bdlg').hidden=false;$('bkGo').focus()}
+function showBk(){$('bkWhen').textContent=lastBackup();{const n=Object.keys(memos).length;$('bkCount').textContent=n+(n===1?' memo':' memos')}$('bdlg').hidden=false;$('bkGo').focus();showSync()}
 $('bk').addEventListener('click',showBk);
 $('bkNo').addEventListener('click',()=>$('bdlg').hidden=true);
 $('bkGo').addEventListener('click',async()=>{
@@ -1250,7 +1503,70 @@ function cleanMemo(m){
     m.created=+m.created||Date.now();m.updated=+m.updated||m.created;
     return m;
 }
-function updNote(){$('store').textContent='Stored only on this device · '+lastBackup().toLowerCase()}
+function updNote(){$('store').textContent=syncCfg().on?'Synced with Google Drive'+(syncCfg().email?' · '+syncCfg().email:''):'Stored only on this device · '+lastBackup().toLowerCase()}
+
+/* ---------- Google Drive sync (src/sync-core.js, sync-drive.js, sync-engine.js; design in docs/superpowers/specs) ---------- */
+const GOOGLE_CLIENT_ID='';   // OAuth client (public); empty = sync not set up yet, the switch stays hidden
+const SYNC_HELPER='';        // the sign-in helper (sync-helper/, Cloudflare Worker)
+const SYNC_OK=!!(GOOGLE_CLIENT_ID&&SYNC_HELPER&&typeof SyncEngine!=='undefined'&&!NATIVE&&!DESKTOP&&!window.claude);
+function syncCfg(){try{return JSON.parse(localStorage.getItem('greenmemo.sync'))||{}}catch(e){return {}}}
+function syncSave(o){try{localStorage.setItem('greenmemo.sync',JSON.stringify(o))}catch(e){}}
+const drive=SYNC_OK?SyncDrive.create({clientId:GOOGLE_CLIENT_ID,helper:SYNC_HELPER,redirectUri:location.origin+location.pathname,store:localStorage}):null;
+let syncState='off',syncAt=0,listTimer=null;
+const SYNC_WORDS={ok:'Synced',busy:'Syncing…',offline:'Offline · changes wait on this device',auth:'Sign in again to keep syncing'};
+function showSync(){
+  for(const id of ['sdotL','sdotM']){const d=$(id);if(syncState==='off')delete d.dataset.s;else d.dataset.s=syncState}
+  $('bk').setAttribute('aria-label','Backup and restore'+(syncState==='off'?'':' · '+SYNC_WORDS[syncState]));
+  if(!SYNC_OK)return;
+  const c=syncCfg();$('syncBox').hidden=false;$('syncOn').checked=!!c.on;$('syncAct').hidden=!c.on;
+  $('syncInfo').textContent=!c.on?'Keeps your memos the same on every device where you turn this on.'
+    :syncState==='auth'?'Google sign-in has ended. Turn sync off and on to sign in again.'
+    :(c.email?c.email+' · ':'')+(syncState==='ok'&&syncAt?'Synced '+ago(syncAt):SYNC_WORDS[syncState]||'');
+  updNote();
+}
+const ago=t=>{const s=Math.round((Date.now()-t)/1000);return s<10?'just now':s<60?s+' s ago':Math.round(s/60)+' min ago'};
+function startSync(){
+  sync=SyncEngine.create({drive,core:SyncCore,
+    // the open memo first takes in what was typed, so a change here is never mistaken for an unchanged memo
+    getMemo:id=>{if(cur?.id===id)syncText();return memos[id]},
+    allMemos:()=>{if(cur)syncText();return Object.values(memos)},
+    putMemo:m=>{
+      const open=cur?.id===m.id&&cur!==m;memos[m.id]=m;clearTimeout(timers[m.id]);tx('readwrite',s=>s.put(m)).catch(()=>{});
+      if(open){const t=tab,y=pad.scrollTop;openMemo(m.id);setTab(t);pad.scrollTop=y}   // reload the open memo in place
+    },
+    deleteMemo:id=>{
+      delete memos[id];clearTimeout(timers[id]);tx('readwrite',s=>s.delete(id)).catch(()=>{});
+      if(cur?.id===id){cur=null;['dlg','xdlg'].forEach(d=>$(d).hidden=true);$('vMemo').hidden=true;$('vList').hidden=false;
+        if(history.state?.memo)history.back();toast('This memo was deleted on another device')}
+    },
+    clean:cleanMemo,stGet,stPut,stDel,stAll,
+    loadSettings:syncCfg,saveSettings:syncSave,newId:()=>uid('m'),now:Date.now,
+    isActive:()=>!document.hidden&&navigator.onLine,
+    onState:s=>{syncState=s;if(s==='ok')syncAt=Date.now();showSync()},
+    onApplied:a=>{
+      if(a.kind==='conflict')toast('Edited on two devices · both versions kept');
+      clearTimeout(listTimer);listTimer=setTimeout(()=>{if(!$('vList').hidden)renderList()},300);
+    }});
+  sync.start();
+}
+async function syncBoot(){
+  if(!SYNC_OK)return;
+  try{
+    const r=await drive.finishSignIn();
+    if(r){syncSave({...syncCfg(),on:true,email:r.email});toast('Sync with Google Drive is on')}
+  }catch(e){toast(e?.kind==='denied'?'Google sign-in was cancelled':'Could not sign in to Google · try again later')}
+  if(syncCfg().on&&drive.signedIn())startSync();else if(syncCfg().on){syncState='auth'}
+  showSync();
+}
+$('syncOn').addEventListener('change',async e=>{
+  if(e.target.checked){if(cur){syncText();flushSave(cur)}for(const id in timers)save(memos[id],true);drive.signIn();return}
+  sync?.stop();sync=null;syncState='off';
+  syncSave({on:false});await drive.signOut();await tx('readwrite',s=>s.clear(),'sync').catch(()=>{});
+  toast('Sync is off · memos stay on this device and in Drive');showSync();
+});
+$('syncNow').addEventListener('click',()=>{if(sync)sync.syncOnce();else if(syncCfg().on)drive.signIn()});
+addEventListener('online',()=>sync?.now());
+document.addEventListener('visibilitychange',()=>{if(sync){if(!document.hidden)sync.now();else sync.syncOnce()}});
 
 /* ---------- misc ---------- */
 let tt;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2200)}
@@ -1275,7 +1591,7 @@ async function boot(d){
     (list||[]).forEach(m=>memos[m.id]=m);
     for(const m of migrate()){if(!memos[m.id]){memos[m.id]=m;await tx('readwrite',s=>s.put(m)).catch(()=>{})}}
   }catch(e){$('store').textContent='This browser blocks local storage · memos won’t be kept'}
-  renderList();updNote();
+  renderList();updNote();syncBoot();
   if(d?.tab)tab=d.tab;
   if(d?.open&&memos[d.open])openMemo(d.open);
 }
