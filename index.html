@@ -111,6 +111,21 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 .hint{font-size:13px;color:var(--mute);margin:0 0 8px}
 
 /* sheet */
+/* floating layer buttons */
+.padw{flex:1;position:relative;display:flex;flex-direction:column;min-height:0}
+#chips{position:absolute;top:8px;left:0;right:0;padding:0 8px;z-index:6;display:flex;gap:6px;overflow-x:auto;pointer-events:none;scrollbar-width:none;transition:opacity .2s}
+#chips::-webkit-scrollbar{display:none}
+#chips[hidden]{display:none}
+.padw.hc #pad{padding-top:56px}
+#chips.fade{opacity:.18}
+.lc{pointer-events:auto;flex:none;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 10px;border-radius:20px;background:rgba(78,88,82,.74);color:#fff;font-size:14px;font-weight:500;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 2px 8px #0003;max-width:170px}
+.lc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lc svg{width:16px;height:16px;flex:none}
+.lc img{width:22px;height:22px;border-radius:5px;object-fit:cover;flex:none}
+.lc.on{background:#2f6b45;box-shadow:0 0 0 2px #fff,0 2px 8px #0003}
+.lc.off{opacity:.55}
+.lc.add{padding:0;width:40px;justify-content:center}
+.lc.add svg{width:20px;height:20px}
 #pad{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;background:#e9efe9}
 #wrap{position:relative;overflow:hidden}
 #sheet{position:absolute;left:0;top:0;width:400px;transform-origin:0 0;background-color:#fff;overflow:hidden}
@@ -191,12 +206,13 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
     <div class="grp"><span class="lbl">Paper</span><span class="grp" id="paper"></span></div>
   </div>
 
+  <div class="padw"><div id="chips" role="toolbar" aria-label="Layers" hidden></div>
   <div id="pad">
     <div id="wrap"><div id="sheet" class="m-type">
       <div id="ed" contenteditable="true" data-ph="Start typing… select text to change its size or colour" spellcheck="true"></div>
       <canvas id="touch"></canvas>
     </div></div>
-  </div>
+  </div></div>
 </section>
 
 <div class="dlg" id="dlg" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="dh">
@@ -363,14 +379,14 @@ function setTab(t){
   document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
   $('rType').hidden=t!=='type';$('rDraw').hidden=t!=='draw';$('rLay').hidden=t!=='lay';
   if(t!=='type')ed.blur();
-  if(t==='draw')ensureInk();
-  modeClass();renderPanel();drawSel();undoState();snap();
+  if(t==='draw'&&activeLayer()?.type!=='image')ensureInk();
+  modeClass();renderPanel();renderChips();drawSel();undoState();snap();
 }
 function modeClass(){
   const a=activeLayer();
   sheet.className=`${cur?.paper||'plain'} m-${tab}${tab==='lay'&&a?.type!=='image'?' noimg':''}`;
 }
-document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{setTab(b.dataset.t);if(b.dataset.t==='type')ed.focus()}));
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{const t=b.dataset.t;if(t==='draw'&&activeLayer()?.type==='image'){tab='draw';ensureInk()}setTab(t);if(t==='type')ed.focus()}));
 
 /* ---------- rich text ---------- */
 let range=null;
@@ -466,8 +482,32 @@ function renderLayers(){
     if(l.type==='image')Object.assign(el.style,{left:l.x+'px',top:l.y+'px',width:l.w+'px',height:l.h+'px'});
   });
   for(const [k,el] of els)if(!seen.has(k)){el.remove();els.delete(k)}
-  modeClass();if(tab==='lay')renderPanel();drawSel();
+  modeClass();if(tab==='lay')renderPanel();renderChips();drawSel();
 }
+const chips=$('chips');
+function renderChips(){
+  const hc=!!cur&&tab!=='lay';chips.hidden=!hc;chips.parentElement.classList.toggle('hc',hc);if(!hc)return;
+  const on=l=>tab==='type'?l.type==='text':l.id===cur.active;
+  chips.innerHTML=cur.layers.slice().reverse().map(l=>`<button class="lc${on(l)?' on':''}${l.visible?'':' off'}" data-id="${esc(l.id)}" aria-pressed="${on(l)}" title="${esc(l.name)}">${l.type==='image'?`<img src="${esc(l.src)}" alt="">`:IC[l.type]}<span>${esc(l.name)}</span></button>`).join('')
+    +`<button class="lc add" data-add="1" aria-label="New ink layer" title="New ink layer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`;
+  chips.querySelector('.on')?.scrollIntoView?.({block:'nearest',inline:'nearest'});
+}
+chips.addEventListener('pointerdown',e=>{if(e.target.closest('.lc'))e.preventDefault()});
+chips.addEventListener('click',e=>{
+  const b=e.target.closest('.lc');if(!b||!cur)return;
+  if(b.dataset.add){
+    remember();const l={id:uid('l'),type:'ink',name:nextName('ink'),visible:true,opacity:1,strokes:[]};addLayer(l);
+    renderLayers();persist(cur);if(tab!=='draw')setTab('draw');toast(`Added “${l.name}”`);return;
+  }
+  const l=cur.layers.find(x=>x.id===b.dataset.id);if(!l)return;
+  cur.active=l.id;l.visible=true;persist(cur);
+  const want=l.type==='text'?'type':'draw';
+  renderLayers();
+  if(tab!==want)setTab(want);
+  if(l.type==='text')ed.focus();
+  if(l.type==='image')toast('Drag to move · pinch to resize');
+});
+let fadeT;ed.addEventListener('input',()=>{chips.classList.add('fade');clearTimeout(fadeT);fadeT=setTimeout(()=>chips.classList.remove('fade'),1500)});
 function renderPanel(){
   if(tab!=='lay'||!cur)return;
   const a=activeLayer();
@@ -498,7 +538,7 @@ $('lays').addEventListener('click',e=>{
 $('actCtl').addEventListener('pointerdown',e=>{if(e.target.type==='range')remember()});
 $('actCtl').addEventListener('input',e=>{
   const a=activeLayer();if(!a)return;
-  if(e.target.id==='lname'){const v=e.target.value.trim();if(v){a.name=v;const n=$('lays').querySelector(`.on .nm`);if(n)n.textContent=v;persist(cur)}return}const v=+e.target.value;e.target.nextElementSibling.textContent=v+'%';
+  if(e.target.id==='lname'){const v=e.target.value.trim();if(v){a.name=v;const n=$('lays').querySelector(`.on .nm`);if(n)n.textContent=v;renderChips();persist(cur)}return}const v=+e.target.value;e.target.nextElementSibling.textContent=v+'%';
   if(e.target.id==='op')a.opacity=v/100;
   if(e.target.id==='sz'){const r=a.h/a.w,cx=a.x+a.w/2,cy=a.y+a.h/2;a.w=W*v/100;a.h=a.w*r;a.x=cx-a.w/2;a.y=Math.max(0,cy-a.h/2)}
   renderLayers();persist(cur);
@@ -522,7 +562,7 @@ async function addImage(file){
     const src=/png|gif|webp/.test(file.type)?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.86);
     remember();
     const w=Math.min(W*.86,c.width/DPR),h=w*c.height/c.width;
-    const l={id:uid('l'),type:'image',name:nextName('image'),visible:true,opacity:1,src,x:(W-w)/2,y:Math.max(pad.scrollTop/K+20,Math.min(ed.offsetHeight-20,(pad.scrollTop+pad.clientHeight*.4)/K)),w,h};
+    const l={id:uid('l'),type:'image',name:nextName('image'),visible:true,opacity:1,src,x:(W-w)/2,y:Math.max(Math.max(0,pad.scrollTop-56)/K+20,Math.min(ed.offsetHeight-20,(pad.scrollTop+pad.clientHeight*.4)/K)),w,h};
     addLayer(l,cur.layers.at(-1).id);
     renderLayers();persist(cur,true);fit();setTab('lay');
     toast('Picture added · drag to place it, then Draw on top');
@@ -577,7 +617,7 @@ function paintLayer(l){
 function drawSel(){
   tctx.setTransform(1,0,0,1,0,0);tctx.clearRect(0,0,touch.width,touch.height);tctx.setTransform(SC,0,0,SC,0,0);
   const a=activeLayer();
-  if(tab==='lay'&&a?.type==='image'&&a.visible){
+  if(tab!=='type'&&a?.type==='image'&&a.visible){
     tctx.save();tctx.strokeStyle='#2f6b45';tctx.lineWidth=2;tctx.setLineDash([6,4]);tctx.strokeRect(a.x,a.y,a.w,a.h);
     tctx.setLineDash([]);tctx.fillStyle='#fff';tctx.beginPath();tctx.arc(a.x+a.w,a.y+a.h,11,0,7);tctx.fill();tctx.stroke();tctx.restore();
   }
@@ -594,7 +634,7 @@ touch.addEventListener('pointerdown',e=>{
   if(!cur)return;e.preventDefault();touch.setPointerCapture(e.pointerId);
   pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
   const sel=activeLayer();
-  if(pts.size===2&&tab==='lay'&&sel?.type==='image'&&sel.visible){ // two fingers on a picture: pinch to resize
+  if(pts.size===2&&tab!=='type'&&sel?.type==='image'&&sel.visible){ // two fingers on a picture: pinch to resize
     if(!act?.move&&!act?.resize)remember();
     act=null;pan=null;pinch={d0:dist(),o:{...sel},a:sel};return;
   }
@@ -604,13 +644,14 @@ touch.addEventListener('pointerdown',e=>{
   }
   if(pts.size>2)return;
   const [x,y]=pt(e);
-  if(tab==='draw'){
-    const l=ensureInk();remember();
+  const imgMode=sel?.type==='image'&&sel.visible;
+  if(tab==='draw'&&!imgMode){
+    const l=ensureInk();remember();chips.classList.add('fade');
     if(pref.kind==='erase'){act={erase:true,l,hit:eraseAt(l,x,y)};return}
     act={l,s:{k:pref.kind,c:pref.dc,w:pref.w,p:[x,y]}};
     tctx.save();tctx.globalAlpha=l.opacity;paint(tctx,act.s);tctx.restore();
-  }else if(tab==='lay'){
-    const a=activeLayer();if(a?.type!=='image'||!a.visible)return;
+  }else if(imgMode){
+    const a=sel;
     const corner=(x-a.x-a.w)**2+(y-a.y-a.h)**2<(30/K)**2;
     if(corner||(x>a.x&&x<a.x+a.w&&y>a.y&&y<a.y+a.h)){remember();act={[corner?'resize':'move']:true,a,x,y,o:{...a}}}
     else pan={y:e.clientY}; // one finger off the picture scrolls the page
@@ -640,6 +681,7 @@ function end(e){
   pts.delete(e.pointerId);
   if(pinch){if(pts.size<2){pinch=null;persist(cur);fit();renderPanel()}return}
   if(pan){if(!pts.size)pan=null;return}
+  chips.classList.remove('fade');
   if(!act)return;
   if(act.move||act.resize){persist(cur);fit();if(act.resize)renderPanel()}
   else if(act.erase){if(!act.hit){hist.pop();undoState()}else persist(cur)}
