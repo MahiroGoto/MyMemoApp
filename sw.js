@@ -1,6 +1,6 @@
 // MyMemo service worker: keeps the app working offline.
 // VERSION changes automatically on every build, so phones always see an update.
-const VERSION='mymemo-209f2af6';
+const VERSION='mymemo-89a1da02';
 const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{
   // cache:'reload' skips the browser's HTTP cache, so an update never stores stale copies

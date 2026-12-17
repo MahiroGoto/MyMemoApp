@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyMemo">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="209f2af6">
+<meta name="app-version" content="89a1da02">
 <title>MyMemo</title>
 <meta name="claude:search" content="MyMemo, a soft green mobile memo app that keeps memos only on the phone. A list shows each memo's date, character count and title, with a round plus button. Inside a memo you type with per-character size and colour, draw with your finger in pen, marker, dashed or dotted lines, add photos you can drag and pinch to resize, stack everything in named layers, pick white, dot-grid or square-grid paper, export a PNG and back everything up to a file. Like a notes, sketchbook or layered drawing app.">
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
@@ -46,7 +46,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid va
 .view[hidden]{display:none}
 
 /* list */
-header.top{background:var(--green);padding:calc(env(safe-area-inset-top) + 18px) 20px 18px}
+header.top{background:var(--bg);padding:calc(env(safe-area-inset-top) + 18px) 20px 18px}
 .hrow{display:flex;justify-content:space-between;align-items:center}
 header.top h1{margin:0;font-size:25.5px;line-height:1.05;font-weight:700}
 header.top p{margin:6px 0 0;opacity:.75;font-size:14px}
@@ -54,7 +54,7 @@ header.top p{margin:6px 0 0;opacity:.75;font-size:14px}
 .brand{display:flex;align-items:baseline;gap:8px;min-width:0;flex:1}
 .brand h1{flex:none}
 header.top .brand p{margin:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.search{margin-top:14px;width:100%;height:44px;border-radius:22px;border:0;padding:0 18px;font:inherit;font-size:16px;background:var(--card);color:var(--ink)}
+.search{margin-top:14px;width:100%;height:44px;border-radius:22px;border:0;padding:0 18px;font:inherit;font-size:16px;background:var(--card);color:var(--ink);box-shadow:var(--sh)}
 #list{flex:1;overflow-y:auto;margin:0;padding:12px 12px 120px;list-style:none}
 #list li{margin-bottom:8px}
 .row{width:100%;text-align:start;display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--card);border-radius:16px;padding:14px 16px;box-shadow:var(--sh);min-height:72px}
@@ -397,7 +397,10 @@ function clean(html){
 
 /* ================= list ================= */
 const titleOf=m=>(m.title||'').trim()||(m.plain||'').trim().split('\n')[0].slice(0,40)||(m.layers?.some(l=>l.type==='image')?'Picture memo':m.layers?.some(l=>l.strokes?.length)?'Sketch':'Untitled');
+// phone status bar colour: page colour on the list (one tone), green in a memo (matches its top bar)
+function statusBar(list){const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(list?document.body:document.querySelector('.bar')).backgroundColor||m.content}
 function renderList(){
+  statusBar(true);
   const q=$('q').value.trim().toLowerCase();
   const all=Object.values(memos).sort((a,b)=>b.created-a.created);
   const arr=all.filter(m=>!q||(titleOf(m)+' '+(m.plain||'')).toLowerCase().includes(q));
@@ -463,7 +466,7 @@ function openMemo(id,fresh){
   ed0.innerHTML=clean(cur.html);
   cur.html=ed0.innerHTML; // the browser's form of the same text, so opening alone never counts as a change
   order=[];redoOrder=[];
-  $('vList').hidden=true;$('vMemo').hidden=false;
+  $('vList').hidden=true;$('vMemo').hidden=false;statusBar(false);
   // a history step, so the Android back gesture returns to the list instead of closing the app
   try{if(!history.state?.memo)history.pushState({memo:1},'')}catch(e){}
   H=0;PW=0;pad.scrollTop=0;
