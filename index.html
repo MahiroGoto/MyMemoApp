@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyMemo">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="7280cde3">
+<meta name="app-version" content="ce9a257f">
 <title>MyMemo</title>
 <meta name="claude:search" content="MyMemo, a soft green mobile memo app that keeps memos only on the phone. A list shows each memo's date, character count and title, with a round plus button. Inside a memo you type with per-character size and colour, draw with your finger in pen, marker, dashed or dotted lines, add photos you can drag and pinch to resize, stack everything in named layers, pick white, dot-grid or square-grid paper, export a PNG and back everything up to a file. Like a notes, sketchbook or layered drawing app.">
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
@@ -60,6 +60,13 @@ header.top .brand p{margin:0;font-size:12px;white-space:nowrap;overflow:hidden;t
 #list{flex:1;overflow-y:auto;margin:0;padding:12px 12px 120px;list-style:none;display:grid;align-content:start;gap:8px;
   grid-template-columns:repeat(auto-fill,minmax(max(300px,calc((100% - 24px)/4)),1fr))}
 #list li.empty{grid-column:1/-1}
+.toast.act{pointer-events:auto;display:flex;align-items:center;gap:14px;padding-right:8px}
+.toast button{color:var(--bg);font-weight:700;text-decoration:underline;padding:4px 8px}
+/* swipe a memo card left: a Delete button behind it */
+#list li:not(.empty){position:relative;border-radius:16px;overflow:hidden}
+.swdel{position:absolute;top:0;right:0;bottom:0;width:96px;background:var(--accent);color:#fff;font-weight:600;font-size:15px;display:flex;align-items:center;justify-content:center;border-radius:16px}
+.row{position:relative;z-index:1;touch-action:pan-y;transition:transform .2s}
+li.swiping .row{transition:none}
 .row{width:100%;text-align:start;display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--card);border-radius:16px;padding:14px 16px;box-shadow:var(--sh);min-height:72px}
 .row:active{background:var(--green2)}
 .date{text-align:center;line-height:1.1;color:var(--deep)}
@@ -100,6 +107,21 @@ header.top .brand p{margin:0;font-size:12px;white-space:nowrap;overflow:hidden;t
 .sw{width:30px;height:30px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1.5px var(--line);flex:none}
 .sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--deep)}
 .sep{width:1px;height:28px;background:var(--line)}
+
+/* wide window (PC): one green bar with the tabs in it, and one thin row of tools (~90 px instead of ~175) */
+@media (min-width:900px){
+  .bar{padding-top:calc(env(safe-area-inset-top) + 3px);padding-bottom:3px}
+  .bar .ib{height:40px}
+  #title{flex:1 1 160px;min-width:120px;font-size:17px;height:40px}
+  .bar .tabs{background:none;padding:0;margin:0 10px;gap:2px;flex:none}
+  .bar .tab{flex:none;height:34px;padding:0 14px;border-radius:10px;font-size:14px}
+  .bar .tab svg{width:16px;height:16px}
+  .ribbon:not(#rLay){padding:5px 10px;gap:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .ribbon .full{flex-basis:auto;flex-wrap:nowrap}
+  .ribbon:not(#rLay) .chip{height:30px;min-width:32px;font-size:13px}
+  .ribbon:not(#rLay) .sw{width:24px;height:24px;border-width:2px}
+  .ribbon:not(#rLay) .sep{height:22px}
+}
 
 /* layers panel */
 #rLay{max-height:44vh;overflow-y:auto;display:block;padding:8px 12px 12px}
@@ -145,6 +167,13 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 #chips.dragging .lc{transition:transform .15s}
 .lc.lift{transition:none!important;z-index:2;position:relative;box-shadow:0 0 0 2px #fff,0 8px 20px #0005;background:#2f6b45}
 .lc.add svg{width:20px;height:20px}
+/* page shape + zoom, bottom left of the memo window */
+.pgc{position:absolute;left:10px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:7;display:flex;align-items:center;gap:2px;padding:3px;border-radius:19px;background:rgba(78,88,82,.8);color:#fff;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 2px 8px #0003;-webkit-user-select:none;user-select:none}
+.pgc button{height:32px;min-width:32px;padding:0 8px;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:500;color:#fff}
+.pgc button:active{background:#ffffff2a}
+.pgc svg{width:16px;height:16px}
+.pgc i{width:1px;height:18px;background:#ffffff55}
+#zPct{min-width:52px}
 /* layer buttons at ~80% size */
 #chips{gap:5px}
 .lc{height:32px;padding:0 11px 0 8px;border-radius:16px;font-size:12px;gap:5px;max-width:136px}
@@ -152,7 +181,7 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 .lc img{width:18px;height:18px;border-radius:4px}
 .lc.add{width:32px}
 .lc.add svg{width:16px;height:16px}
-#pad{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;background:#fff;--k:1;--top:0px}
+#pad{flex:1;overflow:auto;position:relative;background:#fff;--k:1;--top:0px}
 /* The strip above the page (room for the floating layer buttons) is drawn as the same paper,
    lined up with the page's own dots/grid, so the buttons float on one continuous sheet.
    --k = page scale (set in fit), --top = strip height. "local" makes it scroll with the page. */
@@ -162,7 +191,7 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
 #wrap{position:relative;overflow:hidden}
 /* wide window: the paper continues around the page; a faint edge shows where the shared page ends */
 #pad.wide #wrap{box-shadow:0 0 0 1px #00000012,0 2px 14px #0000000d}
-#sheet{position:absolute;left:0;top:0;width:400px;transform-origin:0 0;background-color:#fff;overflow:hidden}
+#sheet{position:absolute;left:0;top:0;width:1123px;transform-origin:0 0;background-color:#fff;overflow:hidden}
 /* paper: kept faint so text and drawings stand out (same colours in paperPaint for PNG export) */
 #sheet.dots{background-image:radial-gradient(circle,#cfdcd2 .9px,transparent 1.3px);background-size:24px 24px;background-position:-12px -12px}
 #sheet.grid{background-image:linear-gradient(#ebf1ec .6px,transparent .6px),linear-gradient(90deg,#ebf1ec .6px,transparent .6px);background-size:24px 24px}
@@ -314,7 +343,9 @@ input[type=range]{width:100%;accent-color:var(--deep);height:32px}
       <div id="ed" class="ed act" contenteditable="true" data-ph="Start typing… select text to change its size or colour" spellcheck="true"></div>
       <canvas id="touch"></canvas>
     </div></div>
-  </div></div>
+  </div>
+  <div class="pgc" id="pgc"><button id="pgShape" aria-label="Switch page between A3 portrait and landscape"></button><i></i><button id="zOut" aria-label="Zoom out">−</button><button id="zPct" aria-label="Zoom: switch between 100% and fit width">100%</button><button id="zIn" aria-label="Zoom in">+</button></div>
+  </div>
 </section>
 
 <div class="dlg" id="dlg" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="dh">
@@ -735,13 +766,52 @@ function renderList(){
   $('list').innerHTML=arr.length?arr.map(m=>{
     const d=new Date(m.created);
     const ink=m.layers.some(l=>l.strokes?.length),img=m.layers.some(l=>l.type==='image');
-    return `<li><button class="row" data-id="${esc(m.id)}">
+    return `<li><button class="swdel" data-del="${esc(m.id)}" tabindex="-1">Delete</button><button class="row" data-id="${esc(m.id)}">
       <span class="date"><b>${d.getDate()}</b><small>${MON[d.getMonth()]} ${d.getFullYear()}</small></span>
       <span><div class="ttl">${esc(titleOf(m))}</div><div class="meta"><span>${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</span>${ink?`<span>${IC.ink} sketch</span>`:''}${img?`<span>${IC.img} picture</span>`:''}${m.sync&&SYNC_OK&&syncCfg().on?`<span class="syncm">${IC.cloud} synced</span>`:''}</div></span>
       <span class="count"><b>${m.chars||0}</b>chars</span></button></li>`}).join('')
    :`<li class="empty"><svg viewBox="0 0 120 120" fill="none"><rect x="26" y="18" width="62" height="84" rx="8" fill="var(--card)" stroke="var(--green)" stroke-width="3"/><path d="M38 40h38M38 52h38M38 64h22" stroke="var(--green)" stroke-width="3" stroke-linecap="round"/><path d="M70 92l24-24 8 8-24 24-11 3z" fill="var(--green2)" stroke="var(--deep)" stroke-width="3" stroke-linejoin="round"/></svg>${q?'No memo matches your search.':'No memos yet. Tap <b>＋</b> to write or sketch your first one.'}</li>`;
 }
-$('list').addEventListener('click',e=>{const b=e.target.closest('.row');if(b)openMemo(b.dataset.id)});
+/* swipe a memo left to delete it: a short swipe shows the Delete button, a swipe past half the card
+   deletes at once. Works with a finger and with a mouse drag. Undo in the toast brings it back. */
+let sw=null,swOpen=null,swClick=false;
+const swClose=()=>{if(swOpen)swOpen.style.transform='';swOpen=null};
+function swDelete(id){
+  const m=memos[id];if(!m)return;swOpen=null;
+  removeMemo(id);renderList();
+  toast('Memo deleted',{label:'Undo',run:()=>{memos[id]=m;persist(m,true);if(m.sync)sync?.shared(id);renderList()}});
+}
+$('list').addEventListener('pointerdown',e=>{
+  const row=e.target.closest('.row');if(!row)return;
+  if(swOpen&&swOpen!==row)swClose();
+  sw={row,id:e.pointerId,x:e.clientX,y:e.clientY,base:row===swOpen?-96:0,dx:0,on:false};
+});
+$('list').addEventListener('pointermove',e=>{
+  if(!sw||e.pointerId!==sw.id)return;
+  const dx=e.clientX-sw.x,dy=e.clientY-sw.y;
+  if(!sw.on){
+    if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.3){sw.on=true;sw.row.parentElement.classList.add('swiping');try{sw.row.setPointerCapture(e.pointerId)}catch(err){}}
+    else if(Math.abs(dy)>10)sw=null;
+    return;
+  }
+  sw.dx=Math.min(0,sw.base+dx);sw.row.style.transform=`translateX(${sw.dx}px)`;
+});
+function swEnd(e){
+  if(!sw||e.pointerId!==sw.id)return;
+  const {row,on,dx}=sw;sw=null;if(!on)return;
+  row.parentElement.classList.remove('swiping');swClick=true;setTimeout(()=>swClick=false,350);
+  if(dx<-row.offsetWidth/2){row.style.transform='translateX(-110%)';setTimeout(()=>swDelete(row.dataset.id),180)}
+  else if(dx<-48){row.style.transform='translateX(-96px)';swOpen=row}
+  else{row.style.transform='';if(swOpen===row)swOpen=null}
+}
+$('list').addEventListener('pointerup',swEnd);$('list').addEventListener('pointercancel',swEnd);
+$('list').addEventListener('click',e=>{
+  const d=e.target.closest('.swdel');if(d){swDelete(d.dataset.del);return}
+  if(swClick)return;
+  const b=e.target.closest('.row');if(!b)return;
+  if(swOpen){swClose();return}
+  openMemo(b.dataset.id);
+});
 $('q').addEventListener('input',renderList);
 $('add').addEventListener('click',()=>{
   const ink={id:uid('l'),type:'ink',name:'Ink 1',visible:true,opacity:1,strokes:[]};
@@ -753,6 +823,9 @@ $('add').addEventListener('click',()=>{
 });
 
 /* ================= memo ================= */
+// wide windows: the Type / Draw / Layers tabs move into the green bar (see the CSS above)
+{const mq=matchMedia('(min-width:900px)'),tabs=document.querySelector('.tabs'),bar=document.querySelector('#vMemo .bar');
+ const place=()=>{if(mq.matches)bar.insertBefore(tabs,$('msync'));else bar.after(tabs)};mq.addEventListener('change',place);place()}
 const sheet=$('sheet'),pad=$('pad'),ed0=$('ed'),touch=$('touch'),tctx=touch.getContext('2d');
 /* Text layers. The first one (id 't') keeps its text in memo.html, as before; extra ones keep it in layer.html.
    `ed` is the element of the text layer being typed into. */
@@ -779,9 +852,15 @@ function summarize(){
   cur.plain=textLayers().map(l=>textOf(els.get(l.id))).filter(t=>t.trim()).join('\n').replace(/\n{3,}/g,'\n\n');
   cur.chars=[...cur.plain.replace(/\s*\n\s*/g,'')].length;
 }
-const LW=400;// logical page width, same on every device
-const KMAX=matchMedia('(pointer:fine)').matches?1.25:1.7;   // largest page zoom (mouse / touch)
-const els=new Map();let W=LW,H=0,K=1,SC=DPR,PW=0,hist=[],fut=[];
+/* Pages are A3 at true size (CSS 96 px per inch), the same on every device: portrait 1123 × 1587,
+   landscape 1587 × 1123 (memo.page 'l'; no field = portrait). The page is a whole number of A3 sheets
+   tall (NS) and grows by one sheet when the content or the scroll reaches its end; sheets join
+   without a seam. Zoom is per device (localStorage), 25–200 %. */
+const A3={p:[1123,1587],l:[1587,1123]};
+const pageOf=m=>A3[m?.page==='l'?'l':'p'];
+const ZMIN=.25,ZMAX=2,zclamp=z=>Math.min(ZMAX,Math.max(ZMIN,z));
+let zoom=zclamp(+localStorage.getItem('mymemo.zoom')||1),NS=0;
+const els=new Map();let W=1123,H=0,K=1,SC=DPR,PW=0,hist=[],fut=[];
 // one undo order across text and layers: 'T' = a run of typing, 'L' = one layer/drawing step
 let order=[],redoOrder=[];
 
@@ -797,7 +876,7 @@ function openMemo(id,fresh){
   $('vList').hidden=true;$('vMemo').hidden=false;statusBar(false);
   // a history step, so the Android back gesture returns to the list instead of closing the app
   try{if(!history.state?.memo)history.pushState({memo:1},'')}catch(e){}
-  H=0;PW=0;pad.scrollTop=0;
+  H=0;PW=0;NS=0;pad.scrollTop=0;pad.scrollLeft=0;updPgc();
   setPaper(cur.paper||'plain',true);
   renderLayers();setEd(curText());
   setTab(fresh?'type':(tab||'type'));
@@ -1188,23 +1267,70 @@ function scaleFor(){
 // give a removed canvas's memory back straight away (Safari holds it until garbage collection)
 function dropEl(el){if(el.tagName==='CANVAS'){el.width=0;el.height=0}el.remove()}
 function sizeCanvas(c){c.width=Math.round(W*SC);c.height=Math.round(H*SC);c.style.width=W+'px';c.style.height=H+'px'}
-function fit(){
+function fit(force){
   if(!cur||$('vMemo').hidden)return;
   const pw=pad.clientWidth;if(!pw)return;
-  // the page zooms to the window, but not past ~1.25× text with a mouse (PC) or 1.7× on touch screens (iPad);
-  // in a wider window it is centred and the paper fills the rest (x0 = its left edge)
-  const k=Math.min(pw/LW,KMAX),vh=pad.clientHeight/k,x0=Math.max(0,Math.floor((pw-LW*k)/2));
-  const need=Math.max(vh,Math.ceil(contentBottom()+vh*.5));
-  const h=pw===PW?(need>H?need+300:H):need;
-  if(pw===PW&&h===H)return;
-  PW=pw;K=k;H=h;SC=scaleFor();
-  sheet.style.transform=`scale(${K})`;sheet.style.height=H+'px';pad.style.setProperty('--k',K);
-  $('wrap').style.height=H*K+'px';$('wrap').style.width=LW*K+'px';$('wrap').style.marginLeft=x0+'px';
-  pad.style.setProperty('--x0',x0+'px');pad.classList.toggle('wide',x0>0);
+  const [pgw,pgh]=pageOf(cur);
+  NS=Math.max(NS,1,Math.ceil((contentBottom()+40)/pgh));
+  const h=NS*pgh;
+  if(!force&&pw===PW&&h===H&&zoom===K&&pgw===W)return;
+  PW=pw;H=h;W=pgw;layoutZoom(zoom);SC=scaleFor();
+  sheet.style.height=H+'px';
   sizeCanvas(touch);
   for(const l of cur.layers)if(l.type==='ink'){const c=els.get(l.id);if(c){sizeCanvas(c);paintLayer(l)}}
   drawSel();
 }
+// place the scaled page: centred when narrower than the window, the paper continues around it
+function layoutZoom(z){
+  K=z;const x0=Math.max(0,Math.floor((pad.clientWidth-W*K)/2)),wr=$('wrap');
+  sheet.style.width=W+'px';sheet.style.transform=`scale(${K})`;
+  wr.style.width=W*K+'px';wr.style.height=H*K+'px';wr.style.marginLeft=x0+'px';
+  pad.style.setProperty('--k',K);pad.style.setProperty('--x0',x0+'px');pad.classList.toggle('wide',x0>0);
+}
+/* zoom keeping the page point under (cx, cy) in place; canvases are redrawn sharp once zooming pauses */
+let zt=0;
+function zoomTo(z,cx,cy){
+  if(!cur)return;z=zclamp(z);if(Math.abs(z-K)<.001)return;
+  const r=pad.getBoundingClientRect(),wr=$('wrap');
+  if(cx==null){cx=r.left+pad.clientWidth/2;cy=r.top+pad.clientHeight/2}
+  const px=(pad.scrollLeft+cx-r.left-wr.offsetLeft)/K,py=(pad.scrollTop+cy-r.top-wr.offsetTop)/K;
+  zoom=z;layoutZoom(z);
+  pad.scrollLeft=px*K+wr.offsetLeft-(cx-r.left);pad.scrollTop=py*K+wr.offsetTop-(cy-r.top);
+  updPgc();clearTimeout(zt);zt=setTimeout(()=>{try{localStorage.setItem('mymemo.zoom',zoom)}catch(e){}fit(true)},250);
+}
+function updPgc(){
+  const l=cur?.page==='l';
+  $('pgShape').innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">${l?'<rect x="3" y="6.5" width="18" height="11" rx="1.5"/>':'<rect x="6.5" y="3" width="11" height="18" rx="1.5"/>'}</svg>A3`;
+  $('pgShape').title=l?'A3 landscape · tap for portrait':'A3 portrait · tap for landscape';
+  $('zPct').textContent=Math.round(zoom*100)+'%';
+}
+$('pgShape').addEventListener('click',()=>{
+  if(!cur)return;if(cur.page==='l')delete cur.page;else cur.page='l';
+  persist(cur);NS=0;fit(true);updPgc();toast(cur.page==='l'?'A3 landscape':'A3 portrait');
+});
+$('zIn').addEventListener('click',()=>zoomTo(K*1.25));
+$('zOut').addEventListener('click',()=>zoomTo(K/1.25));
+$('zPct').addEventListener('click',()=>zoomTo(Math.abs(K-1)<.01?(pad.clientWidth-16)/W:1));
+// PC: Ctrl + wheel (also a touchpad pinch) and Ctrl +/−/0
+pad.addEventListener('wheel',e=>{if(cur&&(e.ctrlKey||e.metaKey)){e.preventDefault();zoomTo(K*Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)}},{passive:false});
+addEventListener('keydown',e=>{
+  if(!cur||$('vMemo').hidden||!(e.ctrlKey||e.metaKey)||e.altKey)return;
+  if(e.key==='='||e.key==='+'){e.preventDefault();zoomTo(K*1.25)}
+  else if(e.key==='-'){e.preventDefault();zoomTo(K/1.25)}
+  else if(e.key==='0'){e.preventDefault();zoomTo(1)}
+});
+// Type mode on a touch screen: two fingers pinch the page (Draw mode does this in the pointer code below)
+let tp=null;const tdist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)||1;
+pad.addEventListener('touchstart',e=>{if(e.target!==touch&&e.touches.length===2)tp={d0:tdist(e.touches),z0:K}},{passive:true});
+pad.addEventListener('touchmove',e=>{if(!tp||e.touches.length!==2)return;e.preventDefault();
+  zoomTo(tp.z0*tdist(e.touches)/tp.d0,(e.touches[0].clientX+e.touches[1].clientX)/2,(e.touches[0].clientY+e.touches[1].clientY)/2)},{passive:false});
+pad.addEventListener('touchend',e=>{if(e.touches.length<2)tp=null});
+// scrolling to the end of the last sheet adds one more
+let lastTop=0;
+pad.addEventListener('scroll',()=>{
+  const down=pad.scrollTop>lastTop;lastTop=pad.scrollTop;
+  if(cur&&down&&pad.scrollTop+pad.clientHeight>pad.scrollHeight-120){NS++;fit()}
+},{passive:true});
 const ro=new ResizeObserver(()=>{PW=0;fit()});ro.observe(pad);
 
 /* ---------- drawing ---------- */
@@ -1304,12 +1430,12 @@ touch.addEventListener('pointerdown',e=>{
     act=null;pan=null;pinch={d0:dist(),o:{...sel},a:sel};return;
   }
   if(pts.size===2){ // two fingers: scroll instead of drawing
-    cancelStroke();pan={y:avg()};return;
+    cancelStroke();pan={x:avgX(),y:avg(),d0:dist(),z0:K};return;
   }
   if(pts.size>2)return;
   const [x,y]=pt(e);
   const imgMode=sel?.type==='image'&&sel.visible;
-  if(tab==='draw'&&!imgMode&&penSeen&&e.pointerType==='touch'){pan={y:e.clientY};return} // finger scrolls once the Pencil is in use
+  if(tab==='draw'&&!imgMode&&penSeen&&e.pointerType==='touch'){pan={x:e.clientX,y:e.clientY};return} // finger scrolls once the Pencil is in use
   if(tab==='draw'&&!imgMode){
     const l=ensureInk();remember();chips.classList.add('fade');
     if(pref.kind==='erase'){act={erase:true,l,hit:eraseAt(l,x,y)};return}
@@ -1321,16 +1447,19 @@ touch.addEventListener('pointerdown',e=>{
     const a=sel;
     const corner=(x-a.x-a.w)**2+(y-a.y-a.h)**2<(30/K)**2;
     if(corner||(x>a.x&&x<a.x+a.w&&y>a.y&&y<a.y+a.h)){remember();act={[corner?'resize':'move']:true,a,x,y,o:{...a}}}
-    else pan={y:e.clientY}; // one finger off the picture scrolls the page
+    else pan={x:e.clientX,y:e.clientY}; // one finger off the picture scrolls the page
   }
 });
 const avg=()=>{let s=0;for(const v of pts.values())s+=v.y;return s/pts.size};
+const avgX=()=>{let s=0;for(const v of pts.values())s+=v.x;return s/pts.size};
 function place(a){keepOn(a);const el=els.get(a.id);Object.assign(el.style,{left:a.x+'px',top:a.y+'px',width:a.w+'px',height:a.h+'px'});drawSel()}
 touch.addEventListener('pointermove',e=>{
   if(!pts.has(e.pointerId))return;pts.get(e.pointerId).x=e.clientX;pts.get(e.pointerId).y=e.clientY; // keep .t (pen/touch)
   if(pinch){if(pts.size<2)return;const {o,a}=pinch,k=dist()/pinch.d0,cx=o.x+o.w/2,cy=o.y+o.h/2;
     a.w=Math.max(30,Math.min(W*3,o.w*k));a.h=a.w*o.h/o.w;a.x=cx-a.w/2;a.y=Math.max(0,cy-a.h/2);place(a);return}
-  if(pan){const y=avg();pad.scrollTop+=pan.y-y;pan.y=y;return}
+  if(pan){const x=avgX(),y=avg();
+    if(pan.d0&&pts.size===2)zoomTo(pan.z0*dist()/pan.d0,x,y);
+    pad.scrollLeft+=pan.x-x;pad.scrollTop+=pan.y-y;pan.x=x;pan.y=y;return}
   if(!act)return;
   if(act.move||act.resize){
     const [x,y]=pt(e),o=act.o,a=act.a;
@@ -1465,7 +1594,7 @@ async function saveFile(blob,name){
 $('exp').addEventListener('click',async()=>{
   if(!cur)return;syncText();
   const saveH=H;H=Math.max(200,Math.ceil(contentBottom()+24));
-  const sc=W*H*4>16e6?1:2,c=document.createElement('canvas');c.width=W*sc;c.height=H*sc;
+  const sc=Math.min(2,Math.sqrt(16e6/(W*H))),c=document.createElement('canvas');c.width=Math.floor(W*sc);c.height=Math.floor(H*sc);
   const x=c.getContext('2d');x.scale(sc,sc);
   paperPaint(x);
   for(const l of cur.layers){
@@ -1536,6 +1665,7 @@ function cleanMemo(m){
     if(!['plain','dots','grid'].includes(m.paper))m.paper='plain';
     m.created=+m.created||Date.now();m.updated=+m.updated||m.created;
     m.sync=m.sync===true;
+    if(m.page!=='l')delete m.page; // A3 landscape; no field = A3 portrait
     return m;
 }
 function updNote(){$('store').textContent=syncCfg().on?'Synced with Google Drive'+(syncCfg().email?' · '+syncCfg().email:''):'Stored only on this device · '+lastBackup().toLowerCase()}
@@ -1652,7 +1782,10 @@ addEventListener('online',()=>sync?.now());
 document.addEventListener('visibilitychange',()=>{if(sync){if(!document.hidden)sync.now();else sync.syncOnce()}});
 
 /* ---------- misc ---------- */
-let tt;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2200)}
+// a short message; with `act` ({label, run}) it carries a button (e.g. Undo) and stays 5 s
+let tt;function toast(t,act){const el=$('toast');el.textContent=t;el.classList.toggle('act',!!act);
+  if(act){const b=document.createElement('button');b.textContent=act.label;b.onclick=()=>{el.classList.remove('on','act');clearTimeout(tt);act.run()};el.append(b)}
+  el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on','act'),act?5000:2200)}
 // Android app: the system Back button closes a dialog or menu first, then the memo, then sends the app to the background
 if(NATIVE)window.Capacitor.Plugins.App?.addListener('backButton',()=>{
   if(!$('bdlg').hidden)$('bdlg').hidden=true;else if(!$('dlg').hidden)$('dlg').hidden=true;else if(!$('xdlg').hidden)$('xdlg').hidden=true;
